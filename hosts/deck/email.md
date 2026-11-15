@@ -151,7 +151,8 @@ Gmail filters spam before deck-mail sees anything; this adds three things after 
 - **Suspect.** `suspect` (also in the Screener tab, ⚠ in the list, the reason in mmm's footer)
   when Gmail's DMARC check failed (or SPF failed with no DKIM signature that passed), when the
   sender's domain is one letter off a domain you know or written in another script (punycode),
-  when bogofilter calls it spam, or when an optional language model does. bogofilter
+  when bogofilter calls it spam, or when an optional language model does; mail from an `allow`ed
+  sender is not given to either, so only DMARC or a lookalike domain marks it. bogofilter
   (`mail-filter/bogofilter`) learns once a day from `spam` and from mail you kept (not deleted,
   screened or suspect), in `~/.local/state/deck-mail/bogofilter`; it gives no verdicts until it has
   50 spam and 200 others. The language model is asked only about new senders the other checks

@@ -1520,7 +1520,8 @@ def top(args):
 #   screener  the first mail from a sender you don't know: mmm's Screener tab, not its Inbox,
 #             until `screener allow` (mmm's A) lets the sender in or `block` (B) bins them
 #   suspect   something says it's spam: a failed DMARC, a lookalike of a domain you know,
-#             bogofilter, or the language model if one is set up. Also in the Screener tab.
+#             bogofilter, or the language model if one is set up (neither for an allowed
+#             sender). Also in the Screener tab.
 #   deleted   from a blocked sender: Gmail's Bin at the next sync
 #
 # A sender you know: someone you wrote to, an `allow` line in ~/.config/deck-mail/senders, or
@@ -1528,7 +1529,8 @@ def top(args):
 SENDERS = CONFIG / "deck-mail/senders"
 SENDERS_EXAMPLE = """\
 # deck-mail's screener: one rule a line, for an address or a whole @domain. On deck only.
-#   allow  their new mail goes straight to the Inbox
+#   allow  their new mail goes straight to the Inbox; bogofilter isn't asked about it, but a
+#          failed DMARC (a forged sender) still marks it suspect
 #   block  their new mail goes to the Bin
 # mmm's A and B write these lines; `deck-mail screener allow|block|forget ADDRESS` too.
 """
@@ -1756,10 +1758,12 @@ def filter_new(query="tag:new and tag:inbox and not tag:sent and not tag:draft")
             continue
         new_sender = rule != "allow" and addr not in known
         reasons = [r for r in (authentication(msg), lookalike(domain, known_bases)) if r]
-        verdict = bogofilter(path)
+        # An allowed sender's mail is theirs whatever its words: bogofilter isn't asked. A forged
+        # From still fails DMARC above.
+        verdict = None if rule == "allow" else bogofilter(path)
         if verdict and verdict[0] == "S":
             reasons.append(f"bogofilter: spam ({verdict[1]:.2f})")
-        unsure = verdict is None or verdict[0] == "U"
+        unsure = rule != "allow" and (verdict is None or verdict[0] == "U")
         if (not reasons and new_sender and unsure and conf.get("llm-url")
                 and asked < int(conf.get("llm-max", 5))):
             asked += 1

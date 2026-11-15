@@ -191,6 +191,53 @@ class Block(Case):
         self.assertEqual(json.loads(out.getvalue()), [["+deleted", ["-4@example.org"]]])
 
 
+class Filter(Case):
+    """filter_new: the tags new inbox mail gets, from the sender rules and the checks."""
+
+    def tags(self, mails, rules="", spam=True):
+        """mails: {id: (From, Authentication-Results or None)} -> the notmuch tag batch."""
+        files = {}
+        for mid, (sender, auth) in mails.items():
+            f = self.tmp / f"{len(files)}.eml"
+            f.write_text(f"From: {sender}\n" + (f"Authentication-Results: {auth}\n" if auth else "")
+                         + "Subject: weekly\n\nbody\n")
+            files[mid] = str(f)
+        dm.SENDERS.write_text(rules)
+        bogo = mock.Mock(return_value=("S", 0.99) if spam else ("H", 0.0))
+        with mock.patch.object(dm, "pending", return_value=list(mails)), \
+                mock.patch.object(dm, "message_file", side_effect=files.get), \
+                mock.patch.object(dm, "own_addresses", return_value={"me@home.example"}), \
+                mock.patch.object(dm, "known_senders", return_value=set()), \
+                mock.patch.object(dm, "filter_config", return_value={}), \
+                mock.patch.object(dm, "bogofilter", bogo), \
+                mock.patch.object(dm, "filter_log"), \
+                mock.patch.object(dm.subprocess, "run") as run, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(dm.filter_new(), 0)
+        return (run.call_args.kwargs["input"].splitlines() if run.called else []), bogo
+
+    def test_bogofilter_is_not_asked_about_an_allowed_sender(self):
+        batch, bogo = self.tags({"1@x.example": ("Agent <agent@agents.example>", None)},
+                                rules="allow agent@agents.example\n")
+        self.assertEqual(batch, [])
+        bogo.assert_not_called()
+
+    def test_an_allowed_domain_too(self):
+        batch, bogo = self.tags({"1@x.example": ("agent@agents.example", None)}, rules="allow @agents.example\n")
+        self.assertEqual(batch, [])
+        bogo.assert_not_called()
+
+    def test_a_forged_allowed_sender_is_still_suspect(self):
+        batch, _ = self.tags({"1@x.example": ("agent@agents.example", "mx.google.com; dmarc=fail")},
+                             rules="allow agent@agents.example\n")
+        self.assertEqual(batch, ["+suspect -- id:1@x.example"])
+
+    def test_bogofilter_still_judges_other_senders(self):
+        batch, bogo = self.tags({"1@x.example": ("sales@shop.example", None)})
+        self.assertEqual(sorted(batch), ["+screener -- id:1@x.example", "+suspect -- id:1@x.example"])
+        bogo.assert_called_once()
+
+
 class Operands(Case):
     def test_operands(self):
         self.assertEqual(dm.operands(["a", "b"]), ([], ["a", "b"]))
