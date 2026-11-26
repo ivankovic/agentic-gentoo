@@ -475,7 +475,7 @@ HTTPS. Offline, servers show as unchecked, not down. Which servers, and how to r
 - **Snapshots.** btrbk snapshots `@` and `@home` hourly into `@snapshots`, visible as
   `/.snapshots/@.<date>` and `/.snapshots/@home.<date>` ([etc/btrbk/btrbk.conf](etc/btrbk/btrbk.conf),
   [hourly timer](etc/systemd/system/btrbk.timer.d/hourly.conf)). Kept: everything for 2 days, then
-  48 hourly, 14 daily, 6 weekly and 3 monthly. `@var_log` and `@var_tmp` are not snapshotted.
+  48 hourly, 7 daily and 2 weekly. `@var_log` and `@var_tmp` are not snapshotted.
   btrbk works on the btrfs top level, automounted at `/mnt/btr_pool` ([etc/fstab](etc/fstab)).
   Snapshots are on the same disk, so they are not a backup. Rebuildable folders stay out of them:
   cargo's `target/` in each repo and `~/.cache` are nested subvolumes, which snapshots skip
