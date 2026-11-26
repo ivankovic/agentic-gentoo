@@ -46,7 +46,7 @@ fi
 VIRTUAL_ENV_DISABLE_PROMPT=1
 
 # Commands that are interactive by nature: no "finished" notification when they exit.
-__prompt_quiet=' nvim vim vi less man ssh top htop btop claude tmux foot watch journalctl git '
+__prompt_quiet=' nvim vim vi less man ssh top htop btop claude vibe tmux foot watch journalctl git '
 
 # Start time and command line of the first command since the last prompt.
 __prompt_preexec() {
@@ -150,7 +150,8 @@ PROMPT_COMMAND=__prompt
 
 # A terminal reopened after a crash or a flat battery (deck-terminals): its last command goes on
 # ↑, and runs again at the first prompt when DECK_RESTORE_RUN is set (ssh, nvim, vim, mmm, deck,
-# claude --resume). At the first prompt, since bash reads the history file only after .bashrc.
+# claude --resume, vibe --resume). At the first prompt, since bash reads the history file only
+# after .bashrc.
 if [[ -n ${DECK_RESTORE_CMD-} ]]; then
 	__restore() {
 		local cmd=$DECK_RESTORE_CMD run=${DECK_RESTORE_RUN-} why=${DECK_RESTORE_WHY:-a crash}

@@ -7,8 +7,13 @@ nothing is written.
 """
 import importlib.machinery
 import importlib.util
+import json
 import pathlib
+import os
+import shutil
 import sys
+import tempfile
+import time
 import unittest
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "hosts/deck/usr-local/bin/deck-terminals"
@@ -41,6 +46,7 @@ class Terminals(unittest.TestCase):
         self.dt.children = lambda pid: [SHELL] if pid == 1 else []
         self.dt.os.readlink = lambda path: "/home/user/src/project"
         self.dt.claude_session = lambda *a: None
+        self.dt.vibe_session = lambda *a: None
 
     def jail(self, *args, pid=200):
         """A jail started from the shell: the script outside, pasta and bwrap inside; returns the
@@ -98,6 +104,83 @@ class Terminals(unittest.TestCase):
         self.procs[151] = (150, ["/usr/bin/pasta"], True)
         self.procs[152] = (151, ["nvim"], True)
         self.assertEqual(self.recorded(152), ("jail --rw /data nvim", False))
+
+    def test_vibe_in_the_foreground_is_resumed(self):
+        self.dt.vibe_session = lambda *a: "4e9cc417-3b88"
+        self.procs[300] = (SHELL, ["vibe"], False)
+        self.assertEqual(self.recorded(300), ("vibe --resume 4e9cc417-3b88", True))
+
+    def test_vibe_with_no_session_found_continues(self):
+        self.procs[300] = (SHELL, ["vibe"], False)
+        self.assertEqual(self.recorded(300), ("vibe --continue", True))
+
+    def test_jailed_vibe_is_recorded_as_the_jail_command(self):
+        top = self.jail("vibe")
+        self.dt.vibe_session = lambda *a: "4e9cc417-3b88"
+        self.procs[300] = (top, ["vibe"], True)
+        self.assertEqual(self.recorded(300), ("jail vibe --resume 4e9cc417-3b88", True))
+
+
+class VibeSession(unittest.TestCase):
+    """vibe_session: which saved session's id comes back for a window title and cwd."""
+
+    CWD = "/home/user/src/project"
+
+    def setUp(self):
+        self.dt = load()
+        self.sessions = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.sessions)
+
+    def session(self, sid, title, cwd=CWD, parent=None, archived=None, ago=0):
+        """A session's meta.json in the layout under ~/.vibe/logs/session/unified/."""
+        directory = self.sessions / sid
+        directory.mkdir()
+        (directory / "meta.json").write_text(json.dumps({
+            "session_id": sid, "title": title, "parent_session_id": parent,
+            "archived_at": archived, "environment": {"working_directory": cwd}}))
+        stamp = time.time() - ago
+        os.utime(directory / "meta.json", (stamp, stamp))
+        return directory
+
+    def found(self, title="Vibe session"):
+        return self.dt.vibe_session(self.CWD, title, self.sessions)
+
+    def test_the_id_of_the_session_whose_title_and_cwd_match(self):
+        self.session("1", "Vibe session")
+        self.assertEqual(self.found(), "1")
+
+    def test_the_newest_of_the_matching_ones(self):
+        self.session("older", "Vibe session", ago=600)
+        self.session("new", "Vibe session", ago=60)
+        self.assertEqual(self.found(), "new")
+
+    def test_another_directory_is_not_taken(self):
+        self.session("1", "Vibe session", cwd="/elsewhere")
+        self.session("2", "Vibe session", cwd="/home/user/src/project2")
+        self.assertIsNone(self.found())
+
+    def test_a_subagent_session_is_not_taken(self):
+        self.session("1", "Vibe session", parent="3b3b0090-4618")
+        self.assertIsNone(self.found())
+
+    def test_an_archived_session_is_not_taken(self):
+        self.session("1", "Vibe session", archived="2026-11-24T10:00:00+00:00")
+        self.assertIsNone(self.found())
+
+    def test_a_broken_meta_json_is_skipped(self):
+        (self.sessions / "1").mkdir()
+        (self.sessions / "1/meta.json").write_text("{ not json")
+        self.assertIsNone(self.found())
+
+    def test_a_broken_meta_json_does_not_stop_the_next_one(self):
+        (self.sessions / "1").mkdir()
+        (self.sessions / "1/meta.json").write_text("{ not json")
+        self.session("2", "Vibe session")
+        self.assertEqual(self.found(), "2")
+
+    def test_missing_title_finds_nothing(self):
+        self.session("1", "Vibe session")
+        self.assertIsNone(self.found(""))
 
 
 if __name__ == "__main__":

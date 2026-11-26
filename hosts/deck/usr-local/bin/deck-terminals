@@ -23,6 +23,9 @@ What was running comes back through ~/.bashrc (DECK_RESTORE_CMD):
   claude           resumed: `claude --resume <session>`, the session found by the window title
                    (Claude Code's title for it) in ~/.claude/projects/<directory>/; when no title
                    matches, `claude --continue`
+  vibe             resumed the same way: `vibe --resume <session>`, the session found by the window
+                   title (vibe's own title) in ~/.vibe/logs/session/unified/; when no title
+                   matches, `vibe --continue`
   jail ...         back in the jail (/usr/local/bin/jail), by the same rules for what it ran;
                    a jailed claude's sessions are in the jail's home. Only the jail command as
                    you typed it: what runs inside a jail (an editor started from its shell)
@@ -46,6 +49,8 @@ STATE = pathlib.Path.home() / ".local/state/deck-terminals/session.json"
 # Left by --relogin and --reboot: the coming logout is to be undone, like a crash. It holds why.
 RELOGIN = STATE.with_name("relogin")
 PROJECTS = pathlib.Path.home() / ".claude/projects"
+# Vibe's saved sessions, one directory per session with a meta.json in it.
+VIBE_SESSIONS = pathlib.Path.home() / ".vibe/logs/session/unified"
 # What /usr/local/bin/jail gives jailed programs as their home.
 JAIL_HOME = pathlib.Path(os.environ.get("XDG_DATA_HOME") or pathlib.Path.home() / ".local/share") / "jail/home"
 INTERVAL = 10
@@ -160,6 +165,28 @@ def claude_session(cwd, title, projects=PROJECTS):
     return _sessions[key]
 
 
+def vibe_session(cwd, title, sessions=VIBE_SESSIONS):
+    """The Vibe session whose title the window shows and that ran in the cwd, newest first; None
+    if none does. Subagents and archived sessions don't come back."""
+    title = re.sub(r"^[^\w(\[]+", "", title).strip()
+    if not title:
+        return None
+    found, newest = None, 0.0
+    for meta in sessions.glob("*/meta.json"):
+        try:
+            data = json.loads(meta.read_text())
+        except (OSError, ValueError):
+            continue
+        if (data.get("parent_session_id") or data.get("archived_at")
+                or data.get("title") != title
+                or (data.get("environment") or {}).get("working_directory") != cwd):
+            continue
+        age = meta.stat().st_mtime
+        if age > newest:
+            found, newest = data.get("session_id"), age
+    return found
+
+
 def terminal(window):
     """What to restore for one foot window, or None if it doesn't run an interactive shell."""
     shells = [(p, argv(p)) for p in children(window["pid"])]
@@ -182,14 +209,21 @@ def terminal(window):
         if jailed:
             cmd = cmd[1:]
         name = pathlib.Path(cmd[0]).name if cmd else ""
-        if name == "claude":
+        if name == "claude" or name == "vibe":
             try:
                 where = os.readlink(f"/proc/{fg}/cwd")
             except OSError:
                 where = cwd
-            sid = claude_session(where, window.get("title") or "",
-                                 JAIL_HOME / ".claude/projects" if jailed else PROJECTS)
-            cmd = ["claude", "--resume", sid] if sid else ["claude", "--continue"]
+            if name == "claude":
+                sid = claude_session(where, window.get("title") or "",
+                                     JAIL_HOME / ".claude/projects" if jailed else PROJECTS)
+                prog = "claude"
+            else:
+                sid = vibe_session(where, window.get("title") or "",
+                                   JAIL_HOME / ".vibe/logs/session/unified" if jailed
+                                   else VIBE_SESSIONS)
+                prog = "vibe"
+            cmd = [prog, "--resume", sid] if sid else [prog, "--continue"]
             run = True
         elif name in RERUN or (jailed and not cmd):  # a jail's own shell comes back too
             run = True

@@ -364,7 +364,8 @@ foot window's workspace, column, width, directory and foreground program in
 shutdown mark it clean, except upower's power-off on a flat battery (discharging at 5% or less when
 the service stops); if it isn't clean at the next login and no terminal is open yet, the terminals
 reopen as they were and a notification says so. ssh, nvim, vim, mmm and deck run again, Claude Code
-resumes its session (`claude --resume`, found by the window title); any other command waits on ↑
+and vibe resume their sessions (`claude --resume` / `vibe --resume`, found by the window title);
+any other command waits on ↑
 ([home/.bashrc](home/.bashrc), `DECK_RESTORE_CMD`). `deck-terminals --show` prints what would be
 saved now; `deck-terminals --relogin` logs out so that they reopen at the next login, as after a
 crash (for a niri rebuilt in place, say), and `deck-terminals --reboot` reboots so that they reopen
