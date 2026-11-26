@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""deck-clean [--days N] [--dry-run]: empty build output nobody has built into for N days (7).
+
+Build output is a folder under the home that says it is a cache with a CACHEDIR.TAG, as cargo
+writes in every target/. Each folder directly inside one (debug/, release/, a --target triple, a
+CARGO_TARGET_DIR of its own) is emptied when nothing in it has been written for N days; the
+folder itself stays, so one that deck-nosnap made a subvolume stays out of the snapshots, and
+the next build fills it again. Files lying in target/ itself (logs) are left alone, as is any
+folder a running program was started from (its /proc/<pid>/exe is in there).
+
+Looked for as deck-attention does: up to 5 levels under the home, not in ~/.cache, .git or
+node_modules, not in dot-folders' own small caches (.pytest_cache, .venv); symlinks aren't
+followed. Subvolumes are gone into, since target/ folders usually are ones.
+
+Run daily by deck-clean.timer (a user unit). --dry-run only prints what would go. Prints each
+emptied folder with its size and the total, for the journal.
+"""
+import argparse
+import os
+import pathlib
+import shutil
+import sys
+import time
+
+HOME = pathlib.Path.home()
+DEPTH = 5
+SKIP = {".git", "node_modules", ".cache"}
+
+
+def mount_points(mounts="/proc/self/mounts"):
+    """Mount points, to stay out of (a subvolume has a device of its own, so st_dev can't tell)."""
+    try:
+        lines = pathlib.Path(mounts).read_text().splitlines()
+    except OSError:
+        return set()
+    # Spaces and the like are octal escapes there (\040).
+    return {l.split()[1].encode().decode("unicode_escape") for l in lines if len(l.split()) > 1}
+
+
+def build_dirs(home=HOME, depth=DEPTH, mounts=None):
+    """Every folder under HOME with a CACHEDIR.TAG, as deck-attention looks for them; not inside
+    other mounted filesystems."""
+    found = []
+    mounts = mount_points() if mounts is None else mounts
+
+    def walk(d, level):
+        if level and d in mounts:
+            return
+        try:
+            entries = list(os.scandir(d))
+        except OSError:
+            return
+        if any(e.name == "CACHEDIR.TAG" and e.is_file(follow_symlinks=False) for e in entries):
+            name = pathlib.Path(d).name
+            if not name.startswith(".") and "/.local/share/uv/" not in d + "/":
+                found.append(pathlib.Path(d))
+            return
+        if level == depth:
+            return
+        for e in entries:
+            if e.is_dir(follow_symlinks=False) and e.name not in SKIP:
+                walk(e.path, level + 1)
+
+    walk(str(home), 0)
+    return sorted(found)
+
+
+def newest_after(path, cutoff):
+    """Whether anything under PATH (the folder itself, files, folders) changed after CUTOFF."""
+    try:
+        if os.lstat(path).st_mtime > cutoff:
+            return True
+    except OSError:
+        return True  # can't tell: keep it
+    stack = [path]
+    while stack:
+        d = stack.pop()
+        try:
+            it = os.scandir(d)
+        except OSError:
+            return True
+        with it:
+            for e in it:
+                try:
+                    st = e.stat(follow_symlinks=False)
+                except OSError:
+                    return True
+                if st.st_mtime > cutoff:
+                    return True
+                if e.is_dir(follow_symlinks=False):
+                    stack.append(e.path)
+    return False
+
+
+def running_from(proc="/proc"):
+    """The executables of running programs, as paths (those we may read)."""
+    exes = set()
+    try:
+        pids = [p for p in os.listdir(proc) if p.isdigit()]
+    except OSError:
+        return exes
+    for p in pids:
+        try:
+            exes.add(os.readlink(f"{proc}/{p}/exe").removesuffix(" (deleted)"))
+        except OSError:
+            pass
+    return exes
+
+
+def size(path):
+    total = 0
+    for root, dirs, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(root, f)).st_blocks * 512
+            except OSError:
+                pass
+    return total
+
+
+def empty(path):
+    """Removes what is in PATH; PATH itself stays."""
+    for e in os.scandir(path):
+        if e.is_dir(follow_symlinks=False):
+            shutil.rmtree(e.path, ignore_errors=True)
+        else:
+            try:
+                os.unlink(e.path)
+            except OSError:
+                pass
+
+
+def stale(home, days, now=None, exes=None):
+    """(folder, bytes) for each folder inside build output that is due to be emptied."""
+    cutoff = (now or time.time()) - days * 86400
+    exes = running_from() if exes is None else exes
+    due = []
+    for b in build_dirs(home):
+        for e in sorted(os.scandir(b), key=lambda e: e.name):
+            if not e.is_dir(follow_symlinks=False):
+                continue
+            prefix = e.path + "/"
+            if any(x.startswith(prefix) for x in exes):
+                continue
+            if newest_after(e.path, cutoff):
+                continue
+            n = size(e.path)
+            if n:
+                due.append((pathlib.Path(e.path), n))
+    return due
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="deck-clean", description=__doc__.splitlines()[0])
+    ap.add_argument("--days", type=float, default=7)
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args(argv)
+    total = 0
+    for path, n in stale(HOME, a.days):
+        total += n
+        rel = "~/" + str(path.relative_to(HOME))
+        print(f"{'would empty' if a.dry_run else 'emptied'} {rel} ({n / 2**30:.1f} GiB)", flush=True)
+        if not a.dry_run:
+            empty(path)
+    print(f"{'would free' if a.dry_run else 'freed'} {total / 2**30:.1f} GiB "
+          f"(build output untouched for {a.days:g} days)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

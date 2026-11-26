@@ -480,7 +480,10 @@ HTTPS. Offline, servers show as unchecked, not down. Which servers, and how to r
   Snapshots are on the same disk, so they are not a backup. Rebuildable folders stay out of them:
   cargo's `target/` in each repo and `~/.cache` are nested subvolumes, which snapshots skip
   ([usr-local/bin/deck-nosnap](usr-local/bin/deck-nosnap) converts a folder in place, no root needed;
-  the tile lists any that aren't).
+  the tile lists any that aren't). Build output nobody has built into for 7 days is emptied daily
+  ([usr-local/bin/deck-clean](usr-local/bin/deck-clean), `deck-clean.timer`; `deck clean --dry-run`
+  shows what would go): each folder inside a `target/` (`debug/`, `release/`, ...) whose newest file
+  is older than that, unless a running program was started from it.
 - **Updates and rollback.** `sudo emerge` ([usr-local/sbin/emerge](usr-local/sbin/emerge)) first
   takes a read-only snapshot of `@`, `/.snapshots/@.pre-emerge.<time>` (the last 5 kept; btrbk
   ignores them), unless the command changes nothing (`-p`, `--search`, `--sync`, ...) or only

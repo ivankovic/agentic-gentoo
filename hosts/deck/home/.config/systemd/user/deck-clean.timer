@@ -1,0 +1,11 @@
+# Daily; a missed run happens at the next boot. Enable once: systemctl --user enable --now deck-clean.timer
+[Unit]
+Description=Daily cleanup of stale build output
+
+[Timer]
+OnCalendar=*-*-* 05:00
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
