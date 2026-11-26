@@ -483,7 +483,10 @@ HTTPS. Offline, servers show as unchecked, not down. Which servers, and how to r
   the tile lists any that aren't). Build output nobody has built into for 7 days is emptied daily
   ([usr-local/bin/deck-clean](usr-local/bin/deck-clean), `deck-clean.timer`; `deck clean --dry-run`
   shows what would go): each folder inside a `target/` (`debug/`, `release/`, ...) whose newest file
-  is older than that, unless a running program was started from it.
+  is older than that, unless a running program was started from it. Folders still in use are swept
+  as cargo-sweep does: entries of their `deps/`, `build/`, `incremental/` and `.fingerprint/` not
+  written for 7 days go (old dependency versions, old incremental sessions; cargo keeps them all,
+  so a target in daily use only grew: omnidiff's reached 171 GB, 125 GB of it older than 3 days).
 - **Updates and rollback.** `sudo emerge` ([usr-local/sbin/emerge](usr-local/sbin/emerge)) first
   takes a read-only snapshot of `@`, `/.snapshots/@.pre-emerge.<time>` (the last 5 kept; btrbk
   ignores them), unless the command changes nothing (`-p`, `--search`, `--sync`, ...) or only

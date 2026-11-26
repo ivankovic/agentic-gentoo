@@ -100,6 +100,36 @@ class Clean(unittest.TestCase):
         found = clean.build_dirs(self.home, mounts=mounts)
         self.assertEqual(found, [])
 
+    def swept(self, **kw):
+        return [p.relative_to(self.home).as_posix()
+                for p, _ in clean.sweepable(self.home, 7, now=self.now, exes=kw.get("exes", set()),
+                                            skip=kw.get("skip", ()))]
+
+    def test_sweep_takes_old_entries_of_a_folder_in_use(self):
+        self.target("src/a/target")
+        self.file("src/a/target/debug/deps/libold-1.rlib", 20)
+        self.file("src/a/target/debug/deps/libnew-2.rlib", 1)
+        self.file("src/a/target/debug/incremental/a-old/s/f", 20)
+        for d in ("incremental/a-old/s", "incremental/a-old"):
+            self.age(f"src/a/target/debug/{d}", 20)
+        self.file("src/a/target/debug/incremental/a-new/s/f", 1)
+        self.file("src/a/target/debug/a", 20)  # the binary itself, outside deps/: stays
+        self.assertEqual(self.swept(), ["src/a/target/debug/deps/libold-1.rlib",
+                                        "src/a/target/debug/incremental/a-old"])
+
+    def test_sweep_goes_into_a_target_triple_and_spares_running_programs(self):
+        self.target("src/a/target")
+        exe = self.file("src/a/target/x86_64-unknown-linux-musl/release/deps/tool-1", 20)
+        self.file("src/a/target/x86_64-unknown-linux-musl/release/deps/old-2", 20)
+        self.file("src/a/target/x86_64-unknown-linux-musl/release/new", 1)
+        self.assertEqual(self.swept(exes={str(exe)}),
+                         ["src/a/target/x86_64-unknown-linux-musl/release/deps/old-2"])
+
+    def test_sweep_leaves_what_is_emptied_whole(self):
+        self.target("src/a/target")
+        self.file("src/a/target/release/deps/old", 20)
+        self.assertEqual(self.swept(skip=[str(self.home / "src/a/target/release")]), [])
+
     def test_empty_keeps_the_folder(self):
         self.target("src/a/target")
         self.file("src/a/target/release/deps/a", 30)
