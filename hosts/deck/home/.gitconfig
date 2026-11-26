@@ -17,7 +17,7 @@
 	cmd = omnidiff \"$LOCAL\" \"$REMOTE\"
 [diff]
 	tool = omnidiff
-	external = omnidiff
+	external = omnidiff --layout auto
 [difftool]
 	prompt = false
 [safe]

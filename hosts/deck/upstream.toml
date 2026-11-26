@@ -47,6 +47,11 @@ at = "2026-11-09T15:02:14+01:00"
 state = "sent"
 url = "https://github.com/chenyukang/ghr/pull/122"
 
+[[patch.event]]
+at = "2026-11-20T21:57:17+01:00"
+state = "accepted"
+url = "https://github.com/chenyukang/ghr/pull/122"
+
 [[patch]]
 id = "games-board/chess-tui/0001-resume-local-and-bot-games.patch"
 upstream = "https://github.com/thomas-mauran/chess-tui"
