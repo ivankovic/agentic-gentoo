@@ -16,6 +16,8 @@ mail-address [^@]+@[^@]*\.(conf|service|socket|timer|mount|slice|target|scope|pa
 mail-address (racuni|no-reply)@hep\.hr
 # An upstream author, in a patch taken from upstream.
 mail-address kenvandereerden@hotmail\.com
+# Mistral Vibe's co-author trailer on its commits.
+mail-address vibe@mistral\.ai
 
 # Made-up addresses in tests and drills.
 private-network-address 192\.168\.1\.1
