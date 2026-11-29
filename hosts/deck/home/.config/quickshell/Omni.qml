@@ -150,6 +150,7 @@ PanelWindow {
         { name: "Power saver", keywords: "profile battery", icon: 0xF032A, run: () => PowerProfiles.profile = PowerProfile.PowerSaver },
         { name: "Balanced", keywords: "profile power", icon: 0xF05D1, run: () => PowerProfiles.profile = PowerProfile.Balanced },
         { name: "Performance", keywords: "profile power", icon: 0xF04C5, run: () => PowerProfiles.profile = PowerProfile.Performance },
+        { name: "Attach to Dom on Core", keywords: "dom home automation attach ssh core tui", icon: 0xF02DC, run: () => Session.launch(["foot", "ssh", "-t", "core", "dom-attach"], "dom-attach") },
     ]
 
     // Let the panel unmap before niri's screenshot UI captures the screen.
