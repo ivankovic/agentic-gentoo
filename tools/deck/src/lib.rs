@@ -1,5 +1,6 @@
 //! What deck's programs share: which package owns a file, and reading processes from /proc.
 
+pub mod builds;
 pub mod pkgmap;
 pub mod procfs;
 

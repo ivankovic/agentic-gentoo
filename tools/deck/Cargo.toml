@@ -2,7 +2,7 @@
 name = "deck"
 version = "0.1.0"
 edition = "2024"
-description = "Installed Gentoo packages, where they came from, local patches and their way upstream"
+description = "deck's own programs: packages and patches, usage, documents, status, attention, terminals"
 publish = false
 
 # `deck` is the router (hosts/deck/usr-local/bin/deck): this is `deck patches`.
@@ -16,11 +16,15 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 clap = { version = "4", features = ["derive", "env"] }
 libc = "0.2"
 ratatui = "0.30"
+regex = "1.13.2"
+roxmltree = "0.21.2"
 rusqlite = "0.41"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 toml = "0.9"
 toml_edit = "0.25"
+unicode-normalization = "0.1.26"
+ureq = { version = "3", default-features = false }
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 

@@ -1,12 +1,12 @@
 #!/bin/bash
 # After `notmuch new` (deck-mail sync): tags from the Gmail folder each message is in
-# (~/Mail/<account>/{INBOX,All,Sent,Drafts,Trash}, usr-local/bin/deck-mail). While sync is one
+# (~/Mail/<account>/{INBOX,All,Sent,Drafts,Trash}, tools/deck-mail). While sync is one
 # way, `inbox` follows Gmail exactly: archived there, out of the inbox here. `spam` follows
 # Gmail's Spam folder the same way. Then `deck-mail filter` screens the new mail in the inbox
 # (tags screener, suspect; deleted for blocked senders), before `new` comes off.
 #
 # Only for what notmuch new just changed (pre-new keeps the revision before it): mail deleted or
-# archived in mmm while mbsync ran is still in INBOX, and Gmail hears of it at the next sync. The
+# archived in deck mail view while mbsync ran is still in INBOX, and Gmail hears of it at the next sync. The
 # folders deciding it here would undo it.
 set -euo pipefail
 cd "$(notmuch config get database.mail_root)"
@@ -15,7 +15,7 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}/deck-mail/pre-new
 read -r uuid _ < <(notmuch count --lastmod '*' | cut -f2,3) || true
 if [[ -r $state ]] && read -r was_uuid was_rev <"$state" && [[ $was_uuid == "$uuid" ]]; then
 	# Or still `new`: indexed earlier without this hook having tagged it (a `notmuch new
-	# --no-hooks`, as mmm runs after sending, or a run of this hook that died), so never yet
+	# --no-hooks`, as deck mail view runs after sending, or a run of this hook that died), so never yet
 	# tagged from its folder.
 	changed="(lastmod:$((was_rev + 1)).. or tag:new) and "
 fi
@@ -28,7 +28,8 @@ for a in */; do
 	drafts+=("folder:\"$a/Drafts\"") trash+=("folder:\"$a/Trash\"") spam+=("folder:\"$a/Spam\"")
 done
 ((${#inbox[@]})) || exit 0
-# mmm keeps its drafts in a folder of its own, next to the accounts.
+# deck mail view keeps its drafts in a folder of its own, next to the accounts (named
+# mmm-drafts, from when it was mmm: the drafts there keep that name).
 drafts+=('folder:mmm-drafts')
 or() { local IFS='|'; local q="$*"; echo "(${q//|/ or })"; }
 notmuch tag --batch <<END

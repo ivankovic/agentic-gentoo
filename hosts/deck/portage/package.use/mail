@@ -2,3 +2,5 @@
 mail-client/aerc notmuch
 app-admin/pass -X
 media-gfx/imv -X
+# WeasyPrint (deck-mail's PDF of a mail itself) needs Pillow with JPEG 2000.
+dev-python/pillow jpeg2k

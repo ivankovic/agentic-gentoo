@@ -332,3 +332,28 @@ CPU, seconds alive, launches, peak RSS, PSS, seconds per CPU band), `spikes`, `l
 samples), `meta` (start time, netlink batches and samples lost). `focus.db`: `active` (hour,
 program path, window app id, seconds). The data stays on the machine; nothing in it goes to
 git.
+
+## deck-documents
+
+`deck documents` ([src/bin/deck-documents](src/bin/deck-documents/main.rs)): the family archive
+(a folder of PDFs in `~/Files`, named as deck-mail names a mail's PDFs, by `deck-mail naming`) and
+the scanner, in one TUI. Documents are renamed, re-dated and re-categorised by moving them (never
+over another; `u` undoes). New ones are scanned from the Epson over eSCL (`escl.rs`: plain HTTP
+through `ureq`, no SANE), read by Tesseract on a thread as each page comes in, and joined, titled and
+dated by `mutool run` (`pdf.rs`). `deck documents check` asks the scanner what it is and can do.
+Its tests run a fake eSCL scanner on localhost; the PDF test needs `mutool`.
+
+## The session's own programs
+
+These were Python scripts in hosts/deck/usr-local/bin until 2026-11-29; each was checked against
+the script it replaced on deck itself (the same output), and the scripts' tests came along.
+
+- `deck-attention` ([src/bin/deck-attention](src/bin/deck-attention/main.rs)): what on deck wants
+  a look, one line each (`--details`, `--json` for deck-status, `--seen`).
+- `deck-status` ([src/bin/deck-status](src/bin/deck-status/main.rs)): the status bar's data,
+  `--daemon` as the user service deck-status.service.
+- `deck-clean` ([src/bin/deck-clean](src/bin/deck-clean/main.rs)): build output emptied after 7
+  days unused, and swept while in use; deck-clean.timer. Its search for build folders is
+  [src/builds.rs](src/builds.rs), shared with deck-attention.
+- `deck-terminals` ([src/bin/deck-terminals](src/bin/deck-terminals/main.rs)): the foot
+  terminals recorded and reopened after a crash; `--relogin`, `--reboot`, `--show`.

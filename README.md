@@ -13,7 +13,7 @@ Records of real installs, kept as reference for the installer:
 - [tools/deck](tools/deck/) — a TUI listing installed packages by origin (binhost, compiled here,
   prebuilt, noarch), the local patches each carries, and each patch's way upstream, timestamped in
   the host's `upstream.toml`.
-- [tools/mmm](tools/mmm/) — a terminal mail reader over notmuch: threads, a screener for new
+- [tools/deck-mail](tools/deck-mail/) — deck-mail: `deck mail view`, a terminal mail reader over notmuch: threads, a screener for new
   senders, composing with a minute to take a mail back.
 
 ## Deploying

@@ -8,5 +8,5 @@ for d in tests/*/; do
   if [[ -x $d/run.sh || -f $d/run.sh ]]; then bash "$d/run.sh" || fail=1
   else python3 -m unittest discover -q -s "$d" || fail=1; fi
 done
-for c in tools/deck tools/mmm; do (cd "$c" && cargo test --offline --quiet) || fail=1; done
+for c in tools/deck tools/deck-mail; do (cd "$c" && cargo test --offline --quiet) || fail=1; done
 exit "$fail"

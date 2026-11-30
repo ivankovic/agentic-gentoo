@@ -60,7 +60,7 @@ Secrets (SSH keys, `gh` token, Wi-Fi passwords) stay on the machine; see [Secret
 daemons and what units run (`deck-usaged`, `deck-focusd`, `deck-attention`, `deck-terminals`) are
 `deck-*` too, unlisted. The recovery system has the same router and its own tools (`deck mount`,
 `deck chroot`, `deck rollback`); each says where the other's are. Named for what they are instead:
-`jail`, `mmm`, and the `git` and `emerge` wrappers.
+`jail` and the `git` and `emerge` wrappers. mmm, the mail reader, is `deck mail view` now.
 
 ## Configuration notes
 
@@ -95,6 +95,8 @@ daemons and what units run (`deck-usaged`, `deck-focusd`, `deck-attention`, `dec
   scheduler and always-on huge pages were measured and left nothing faster:
   [bench/2026-10-13-power-and-scheduler.md](bench/2026-10-13-power-and-scheduler.md).
 - **Extra packages** in world: `www-client/firefox-bin`, `sys-fs/udisks`, `mail-filter/bogofilter` (deck-mail's spam filter),
+  `dev-python/weasyprint` (deck-mail's PDF of a mail itself; it wants `dev-python/pillow jpeg2k`),
+  `app-text/tesseract` (deck-documents reads scans with it),
   `sys-boot/efibootmgr`, `dev-util/github-cli`; `app-crypt/pinentry -qt6`. For looks:
   `sys-boot/plymouth` (`-gtk -pango`; 22.02, since 24.004 is package-masked as breaking some
   systems) with the overlay's `x11-themes/plymouth-theme-academia`, `x11-themes/papirus-icon-theme`,
@@ -125,6 +127,17 @@ daemons and what units run (`deck-usaged`, `deck-focusd`, `deck-attention`, `dec
   sync), so it too runs under X11, by [its own override](home/.local/share/applications/orca-slicer-orcaslicer-bin.desktop).
   The plan is the printer in LAN-only and Developer mode, so prints can go to it without
   Bambu's network plugin; a source build, or PrusaSlicer, once it proves itself.
+- **Documents and the scanner** ([deck-documents](../../tools/deck/src/bin/deck-documents/main.rs), `deck documents`):
+  a TUI over the family archive in `~/Files` (files-sync keeps it with the file server), filed as
+  deck-mail files a mail's PDFs, with its categories and name style. It renames, re-dates and
+  re-categorises a document (moving it to its month's folder, never over another; `u` undoes),
+  and scans new ones from the Epson ET-8550 over eSCL (AirPrint scanning: HTTP, no SANE or
+  driver), page by page on the glass. Tesseract (`app-text/tesseract`, German, Croatian and
+  English from `L10N`) reads each page as it comes in, so the PDF is searchable and the dates it
+  mentions are offered; MuPDF (`mutool run`) joins the pages and writes the title and date into
+  the PDF. Rust, in [tools/deck](../../tools/deck/) beside deck-patches (`app-portage/deck`); the
+  names come from `deck-mail naming`. The archive's folder and the scanner's address are in
+  `~/.config/deck-documents` (on deck only); `deck documents check` says whether the scanner answers.
 
 ## Theme
 
@@ -357,13 +370,13 @@ asleep). So the boost to 1500 MHz is the likely trigger, and step A is now perma
 and C stay unneeded unless resets come back with it in force.
 
 **Terminals come back after a crash or a flat battery.**
-[deck-terminals](usr-local/bin/deck-terminals), run by the user service
+[deck-terminals](../../tools/deck/src/bin/deck-terminals/main.rs), run by the user service
 [deck-terminals.service](home/.config/systemd/user/deck-terminals.service), records every 10 s each
 foot window's workspace, column, width, directory and foreground program in
 `~/.local/state/deck-terminals/session.json` (written and synced only on a change). Logout and
 shutdown mark it clean, except upower's power-off on a flat battery (discharging at 5% or less when
 the service stops); if it isn't clean at the next login and no terminal is open yet, the terminals
-reopen as they were and a notification says so. ssh, nvim, vim, mmm and deck run again, Claude Code
+reopen as they were and a notification says so. ssh, nvim, vim, deck mail view and deck run again, Claude Code
 and vibe resume their sessions (`claude --resume` / `vibe --resume`, found by the window title);
 any other command waits on ↑
 ([home/.bashrc](home/.bashrc), `DECK_RESTORE_CMD`). `deck-terminals --show` prints what would be
@@ -455,14 +468,14 @@ Set up on 2026-10-11. The **status bar** along the bottom of the screen
 ([quickshell/Bar.qml](home/.config/quickshell/Bar.qml), since 2026-10-20) shows where the laptop
 is (home, away, a sign-in page, no internet, offline), each server's state, and what needs a look:
 security advisories, firmware updates, failed system or user units, a recovery system over 6 weeks
-old, an unclean shutdown, and what [deck-attention](usr-local/bin/deck-attention) finds (below):
+old, an unclean shutdown, and what [deck-attention](../../tools/deck/src/bin/deck-attention/main.rs) finds (below):
 on the left, after the network: deck, then each server, each with its own problems.
 Only urgent things are named (red: failed units, advisories, a full disk, an unclean shutdown, a
 server down); the rest is counted (amber), and the backlog (review findings, work not yet a week
 old) is only in the popup a click opens. The popup's "Full report" opens a terminal with the
 details and the failed units' logs ([quickshell/Maintenance.qml](home/.config/quickshell/Maintenance.qml)).
 
-The bar never waits: [deck-status](usr-local/bin/deck-status), a user service, gathers it all into
+The bar never waits: [deck-status](../../tools/deck/src/bin/deck-status/main.rs), a user service, gathers it all into
 `~/.local/state/deck/status.json`, every 5 minutes, when the network changes, and when a popup
 opens. Home is when a probe address on the home network answers; servers are checked over ssh with
 a key that can only run [hoststatus](usr-local/share/deck-status/hoststatus) there (read-only:
@@ -481,7 +494,7 @@ HTTPS. Offline, servers show as unchecked, not down. Which servers, and how to r
   cargo's `target/` in each repo and `~/.cache` are nested subvolumes, which snapshots skip
   ([usr-local/bin/deck-nosnap](usr-local/bin/deck-nosnap) converts a folder in place, no root needed;
   the tile lists any that aren't). Build output nobody has built into for 7 days is emptied daily
-  ([usr-local/bin/deck-clean](usr-local/bin/deck-clean), `deck-clean.timer`; `deck clean --dry-run`
+  ([deck-clean](../../tools/deck/src/bin/deck-clean/main.rs), `deck-clean.timer`; `deck clean --dry-run`
   shows what would go): each folder inside a `target/` (`debug/`, `release/`, ...) whose newest file
   is older than that, unless a running program was started from it. Folders still in use are swept
   as cargo-sweep does: entries of their `deps/`, `build/`, `incremental/` and `.fingerprint/` not
@@ -550,7 +563,7 @@ HTTPS. Offline, servers show as unchecked, not down. Which servers, and how to r
   recovery's UKI. The health check mirrors its files to `/var/lib/deck-health/esp` (root only),
   inside `@`, so the hourly snapshots keep its history, with its identity in `esp.blkid`. To
   restore it: [runbook.md](runbook.md#the-esp-is-damaged).
-- **Needs a look** ([usr-local/bin/deck-attention](usr-local/bin/deck-attention), run by the panel
+- **Needs a look** ([deck-attention](../../tools/deck/src/bin/deck-attention/main.rs), run by the panel
   when it opens; `deck-attention --details` explains):
   - work only on deck: a repository in `~/src` with uncommitted changes or commits on no remote,
     for more than a day;
@@ -664,7 +677,7 @@ bursts, into `/var/lib/deck/usage.db`; `deck-focusd` (user) records active time 
 | `dev-util/gitleaks` | `8.30.1` (in world) | Secret scanner; `.githooks/scan-secrets` runs it when installed. Go modules via `EGO_SUM` from upstream's `go.sum` (deprecated in ::gentoo, but needs no hosted dependency tarball; QA notice at unpack). `~amd64` keyword. [portage/mirrors](portage/mirrors) pins Go downloads to proxy.golang.org: goproxy.io served HTML pages for 76 of the 426 modules, which went into the first Manifest. Regenerating the Manifest: check every distfile against upstream's `go.sum` h1 hashes first |
 | `dev-util/ghr` | `0.9.1` | GitHub dashboard TUI: inbox, PRs, issues, reviews, diffs across repos. A user patch adds `theme_name = "terminal"`, foot's palette. Signs in with `gh`'s login; state in `~/.ghr`. Crates from the tag's Cargo.lock, all crates.io; LICENSE from each crate's Cargo.toml. `~amd64` keyword |
 | `app-portage/deck` | `9999` (in world) | This repository's [tools/deck](../../tools/deck/): `deck-patches` (the TUI, `deck patches`), `deck-usaged` (system service) and `deck-focusd` (user service). Live: git-r3 clones this repository, pointed at the local clone by [env/deck-local-source.conf](portage/env/deck-local-source.conf), so committed work builds before it is pushed; crates from Cargo.lock at unpack. `**` keyword; CC-BY-NC-ND-4.0 accepted for it alone |
-| `mail-client/mmm` | `9999` (in world) | This repository's [tools/mmm](../../tools/mmm/): Marko's Mail Machine, the mail reader over notmuch that replaces aerc. Live, from the local clone like `app-portage/deck`; crates from Cargo.lock at unpack. `**` keyword; CC-BY-NC-ND-4.0 accepted for it alone |
+| `mail-client/deck-mail` | `9999` (in world) | This repository's [tools/deck-mail](../../tools/deck-mail/): `deck-mail`, mail on deck: `deck mail view` reads and writes (it was mmm, Marko's Mail Machine, until 2026-11-29; it replaced aerc), the family archive, the rest of deck-mail (sync with Gmail, the screener, sending); all Rust since 2026-11-29. Live, from the local clone like `app-portage/deck`; crates from Cargo.lock at unpack. `**` keyword; CC-BY-NC-ND-4.0 accepted for it alone |
 | `games-board/chess-tui` | `2.7.1` (in world) | Terminal chess (Rust, ratatui): two players, against a UCI engine (`games-board/stockfish`, in world; `chess-tui -e /usr/bin/stockfish` once, the path is remembered) or on Lichess. [portage/patches/games-board/chess-tui-2.7.1/](portage/patches/games-board/chess-tui-2.7.1/) backports upstream 7d722c9, which saves local and bot games on quit and offers *R to resume* in the menu; it is newer than 2.7.1, and the versioned directory stops it applying to the next release. Its 0002, ours, asks before a new game or `r` mid-game discards a saved game (y: new game, r: resume, n/Esc: cancel); upstream has since taken it (58b3f5e). Its 0003, ours and unsent, copies the moves as PGN with `y` in a game or on the Game Over screen (`1. f3 e5 2. g4 Qh4# 0-1`, with `FEN` tags for a game from a position); it goes out as OSC 52, which foot takes as a clipboard write, so no new crate. CRATES and licenses from `pycargoebuild -C -i` on the tag (it needs Portage's Python modules: a venv with `--system-site-packages`); every crate checked against Cargo.lock's sha256. `sound` USE (default on) pulls ALSA. `~amd64` keyword |
 
 Built with Portage's Rust (rust-bin), not rustup. Installs the binary, man page and

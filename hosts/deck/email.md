@@ -33,7 +33,7 @@ workspace ┘ 5 min) └→ ~/Mail/ivankovic/  ┘
 | Sync | mbsync, a user timer every 5 min | `net-mail/isync` (stable) |
 | Index, tags, search | notmuch, one database over `~/Mail` | `net-mail/notmuch` (0.39 stable) |
 | Reader | aerc: "All" tab (combined inbox, unread, flagged, sent) + one tab per account | `mail-client/aerc` (`~amd64`) |
-| Reader, to come | `mmm` ([tools/mmm](../../tools/mmm/)): reads and writes, signature by language, a minute to take a mail back; aerc stays until it has proved itself | `mail-client/mmm` (local overlay, live) |
+| Reader, to come | `deck mail view` ([tools/deck-mail](../../tools/deck-mail/)): reads and writes, signature by language, a minute to take a mail back; aerc stays until it has proved itself | `mail-client/deck-mail` (local overlay, live) |
 | Send | msmtp: picks the account by the From address (`--read-envelope-from`); `msmtpq` queues mail written offline | `mail-mta/msmtp` (`~amd64` for current) |
 | Secrets | app passwords in `pass` (GPG; gpg-agent caches the passphrase) | `app-admin/pass` (stable) |
 | HTML, images | `w3m` renders HTML as text; `chafa` shows image attachments as sixel in aerc's viewer; `:open` sends anything to Firefox or `imv` | `www-client/w3m`, `media-gfx/chafa`, `media-gfx/imv` (stable) |
@@ -42,7 +42,7 @@ workspace ┘ 5 min) └→ ~/Mail/ivankovic/  ┘
 
 | Where | What |
 |---|---|
-| `usr-local/bin/deck-mail` | `config` writes each account's config; `sync` (the timer) fetches, indexes, sends the queue; `unlock` asks for the GPG passphrase; `send` is aerc's outgoing command (msmtpq) |
+| `deck-mail` ([tools/deck-mail](../../tools/deck-mail/src/main.rs), `mail-client/deck-mail`) | all of it, in Rust since 2026-11-29: `view` reads and writes (it was mmm); `config` writes each account's config; `sync` (the timer) pushes deck's changes to Gmail, fetches, indexes, sends the queue, then runs the archive; `unlock` asks for the GPG passphrase; `send` is the outgoing command (msmtpq); `top`, `filter`, `screener`, `why`, `unsubscribe`; the family archive (`archive`, `review`, `mail`, `pdfs`, `file`, `naming`) |
 | `~/.config/deck-mail/accounts` | on deck only, not in the repo: one line per account, `name address Your Name`; the first is the default sender. After a change: `deck-mail config` |
 | generated from it | `~/.config/isyncrc`, `~/.config/msmtp/config`, `~/.config/notmuch/default/config`, `~/.config/aerc/accounts.conf` |
 | `home/.config/aerc/` | `aerc.conf`; `all.map`, the "All" tab's searches |
@@ -110,15 +110,27 @@ from:…` (or in aerc, search, select all and `d`) puts them in Gmail's Bin at t
 
 ### PDFs to the family archive
 
-`deck-mail archive` copies PDFs from mail into a family-archive folder in Nextcloud over WebDAV,
-each where its category and name say (`{year}/{month}/{day}-{category} - {name}`, the category also
-a Nextcloud tag), and keeps a copy in `~/Documents/Archive`. `deck-mail sync` runs it after each
-`notmuch new`. Where it all is: `~/.config/deck-mail/archive` (on deck only).
+`deck-mail archive` copies PDFs from mail into a family-archive folder on the file server over
+WebDAV (with deck's client certificate), each where its category and name say
+(`{year}/{month}/{day}-{category} - {name}`, hyphenated), and keeps a copy in `~/Documents/Arhiva`.
+`deck-mail sync` runs it after each `notmuch new`. Where it all is: `~/.config/deck-mail/archive`
+(on deck only). It is Rust since 2026-11-29 (tools/deck-mail), the same as the Python it replaced: on
+every PDF in mail the two gave the same sha256, state, name and place. Nextcloud (its tags) is no
+longer supported: `server webdav` only.
 
-- **Nothing goes unasked**: each PDF waits until it's been chosen, in mmm (`t` file it as a
+- **Nothing goes unasked**: each PDF waits until it's been chosen, in deck mail view (`t` file it as a
   category and name, `x` leave it out, `u` undoes) or in `deck-mail review` (every PDF at once,
-  as for the backfill). Until then its mail is tagged `pdf-waiting`: mmm's Waiting tab, ☁ in
+  as for the backfill). Until then its mail is tagged `pdf-waiting`: the view's Waiting tab, ☁ in
   the list. The next sync sends what was chosen.
+- **The mail itself**: `P` in deck mail view (on the message being read), `m` in review (on a PDF's
+  message) or `deck-mail mail ID` makes the mail a PDF, as a mail program shows it: From, To,
+  Date, Subject and the attachments' names above its HTML or text, dated by the mail (WeasyPrint,
+  A4). It's made once, kept in `~/.local/state/deck-mail/mail/`, and the message tagged
+  `mail-pdf`; from there it is one more PDF of the message, filed or left out like the others
+  (its name is the subject). Pictures come only from the mail itself: those on the web (logos,
+  and the pixels that tell the sender a mail was opened) only with `images remote` in the archive
+  config; nothing on deck is ever read into it. Esc in the view's form, or `u`, takes it back
+  (`deck-mail mail ID --forget`), until it's sent.
 - **Suggestions**: the sender and file name lines in `~/.config/deck-mail/archive-names` (on deck
   only: the senders are personal; `sender regex | file regex | category | name`, `{1}` for a
   group) only fill in `t`'s form, so a known bill is `t`, Enter. Choices are `sha256:` lines
@@ -127,28 +139,28 @@ a Nextcloud tag), and keeps a copy in `~/Documents/Archive`. `deck-mail sync` ru
   it a general built-in list.
 - **Once each**: a message done is tagged `archived`; the PDFs sent are remembered by their
   SHA-256 (`~/.local/state/deck-mail/archive.json`), so the same PDF in two messages or two
-  accounts goes once. Nothing in Nextcloud is overwritten: a name taken gets " (2)".
-- **Credentials**: a Nextcloud app password (Settings → Security → Devices & sessions), in `pass`
-  under the name the config gives (`nextcloud/deck`).
+  accounts goes once. Nothing on the server is overwritten: a name taken gets " (2)" (or -2).
+- **Credentials**: the WebDAV password in `pass` under the name the config gives, and the client
+  certificate (`cert`, a PEM file with its key).
 - `deck-mail archive --dry-run` lists what would go where, and what waits, without the password
-  or any upload. mmm asks `deck-mail pdfs` what became of a thread's PDFs, and records a choice
+  or any upload. deck mail view asks `deck-mail pdfs` what became of a thread's PDFs, and records a choice
   with `deck-mail file`.
 
 ### Spam and the screener
 
 Gmail filters spam before deck-mail sees anything; this adds three things after it (2026-10-21).
 
-- **Telling Gmail.** `!` in mmm tags the thread `spam`; the next sync moves it to Gmail's Spam,
+- **Telling Gmail.** `!` in deck mail view tags the thread `spam`; the next sync moves it to Gmail's Spam,
   which is Gmail's "Report spam": its filter learns, for every device. Gmail's Spam folder is
-  synced, so what Gmail calls spam is `spam` here too (mmm's Spam tab, key 0), and `!` there takes
+  synced, so what Gmail calls spam is `spam` here too (the view's Spam tab, key 0), and `!` there takes
   a message out, back to the inbox. Spam wins over delete.
-- **The screener.** New mail from a sender you don't know gets `screener` and waits in mmm's
+- **The screener.** New mail from a sender you don't know gets `screener` and waits in the view's
   Screener tab instead of its Inbox. Gmail isn't told: it stays in the inbox there, so the phone
   still shows it. Known: anyone you wrote to, an `allow` line in `~/.config/deck-mail/senders`, or
   a sender whose mail you kept from before the screener started (its first run; a Date header
   can't backdate a sender in). `A` lets the sender in, `B` blocks them (their mail goes to the
   Bin, now and later); `u` undoes either. Lines can name a whole `@domain`.
-- **Suspect.** `suspect` (also in the Screener tab, ⚠ in the list, the reason in mmm's footer)
+- **Suspect.** `suspect` (also in the Screener tab, ⚠ in the list, the reason in the view's footer)
   when Gmail's DMARC check failed (or SPF failed with no DKIM signature that passed), when the
   sender's domain is one letter off a domain you know or written in another script (punycode),
   when bogofilter calls it spam, or when an optional language model does; mail from an `allow`ed
@@ -162,7 +174,7 @@ Gmail filters spam before deck-mail sees anything; this adds three things after 
 `deck-mail filter` does the screening, from notmuch's post-new hook, on new mail in the inbox; why
 each mail was screened is kept for 90 days in `~/.local/state/deck-mail/filter.json`.
 
-**Unsubscribing**: `U` in mmm reads the mail's `List-Unsubscribe`: a one-click request (RFC 8058,
+**Unsubscribing**: `U` in deck mail view reads the mail's `List-Unsubscribe`: a one-click request (RFC 8058,
 an HTTPS POST that deck-mail sends; logged in `unsubscribed.log`), else a mail to write, else the
 list's page in the browser. `U` again does it.
 

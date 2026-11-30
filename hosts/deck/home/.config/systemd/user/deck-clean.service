@@ -1,10 +1,10 @@
 # Empties build output (cargo target/ folders and the like) nobody has built into for 7 days, so
-# stale builds don't fill the disk (usr-local/bin/deck-clean). Run by deck-clean.timer.
+# stale builds don't fill the disk (tools/deck, deck-clean). Run by deck-clean.timer.
 [Unit]
 Description=Empty build output untouched for 7 days (deck-clean)
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/deck-clean
+ExecStart=/usr/bin/deck-clean
 Nice=10
 IOSchedulingClass=idle

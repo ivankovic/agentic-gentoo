@@ -1,4 +1,4 @@
-# Records the foot terminals every 10 s and reopens them after a crash (/usr/local/bin/deck-terminals).
+# Records the foot terminals every 10 s and reopens them after a crash (deck-terminals, tools/deck).
 # Enable once: systemctl --user enable --now deck-terminals.service
 [Unit]
 Description=Reopen terminals after a crash
@@ -7,7 +7,7 @@ After=graphical-session.target
 Requisite=graphical-session.target
 
 [Service]
-ExecStart=/usr/local/bin/deck-terminals --watch
+ExecStart=/usr/bin/deck-terminals --watch
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=5

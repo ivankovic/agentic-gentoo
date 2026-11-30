@@ -32,7 +32,7 @@ command = [
 # wrapper's gate). `agent` names one of the [[agent]]s above; without it, the default one.
 [scan]
 # Our own code, built from the clones on this machine by live ebuilds: not scanned.
-trusted = ["app-portage/deck", "mail-client/mmm", "dev-util/omnidiff"]
+trusted = ["app-portage/deck", "mail-client/deck-mail", "dev-util/omnidiff"]
 # Upstream's binaries (besides -bin packages): only their ebuild can be read.
 prebuilt = ["sys-kernel/linux-firmware", "sys-firmware/intel-microcode", "sys-firmware/sof-firmware"]
 
@@ -48,14 +48,14 @@ focus = "The sandbox for coding agents and for code under review (bubblewrap, pa
 [[local]]
 name = "deck-mail"
 tier = 1
-paths = ["hosts/deck/usr-local/bin/deck-mail", "hosts/deck/home/.config/notmuch/default/hooks/post-new"]
-focus = "Mail sync, PDF archiving to Nextcloud and sending. Handles mail from anyone: attachment names become paths and file names in Nextcloud, headers reach notmuch queries and msmtp's command line."
+paths = ["tools/deck-mail/src/main.rs", "tools/deck-mail/src/archive.rs", "tools/deck-mail/src/dav.rs", "tools/deck-mail/src/filter.rs", "tools/deck-mail/src/imap.rs", "tools/deck-mail/src/mail.rs", "tools/deck-mail/src/names.rs", "tools/deck-mail/src/notmuch.rs", "tools/deck-mail/src/paths.rs", "tools/deck-mail/src/push.rs", "tools/deck-mail/src/render.rs", "tools/deck-mail/src/review.rs", "tools/deck-mail/src/setup.rs", "tools/deck-mail/src/sync.rs", "hosts/deck/home/.config/notmuch/default/hooks/post-new"]
+focus = "Mail sync, PDF archiving to a WebDAV folder and sending (Rust, tools/deck-mail; Gmail over IMAP with its own small client). Handles mail from anyone: attachment names become paths and file names on the server, a mail's HTML is laid out as a PDF by WeasyPrint (which may fetch nothing but data: URIs), headers reach notmuch queries and msmtp's command line."
 
 [[local]]
-name = "mmm"
+name = "deck-mail-view"
 tier = 1
-package = "mail-client/mmm"
-paths = ["tools/mmm"]
+package = "mail-client/deck-mail"
+paths = ["tools/deck-mail/src/view", "tools/deck-mail/Cargo.toml", "tools/deck-mail/Cargo.lock"]
 focus = "The mail reader. Shows mail from anyone in a terminal (escape sequences), converts HTML, saves and opens attachments (names, xdg-open), builds outgoing mail, runs the editor and a systemd unit per sent mail."
 
 [[local]]
@@ -74,7 +74,7 @@ focus = "Run as root: the emerge wrapper (under sudo, snapshots before emerge), 
 [[local]]
 name = "session scripts"
 tier = 2
-paths = ["hosts/deck/usr-local/bin/deck-terminals", "hosts/deck/usr-local/bin/deck-attention", "hosts/deck/usr-local/bin/deck-nosnap", "hosts/deck/home/.bashrc"]
+paths = ["tools/deck/src/bin/deck-terminals", "tools/deck/src/bin/deck-attention", "tools/deck/src/bin/deck-status", "tools/deck/src/bin/deck-clean", "hosts/deck/usr-local/bin/deck-nosnap", "hosts/deck/home/.bashrc"]
 focus = "deck-terminals reruns commands taken from process arguments (any program can set them) through eval in .bashrc after a crash; deck-attention reads system state for the maintenance tile."
 
 # Installed packages, by atom: the source as Portage builds it (Gentoo's patches and ours applied),
@@ -88,7 +88,7 @@ focus = "Parses the headers and MIME structure of every incoming mail, from anyo
 [[package]]
 atom = "net-mail/notmuch"
 tier = 3
-focus = "Indexes every incoming mail (through GMime) and answers mmm's and deck-mail's queries, whose terms come from mail headers."
+focus = "Indexes every incoming mail (through GMime) and answers deck-mail's queries (the view's too), whose terms come from mail headers."
 
 [[package]]
 atom = "app-text/mupdf"

@@ -12,7 +12,8 @@ set -euo pipefail
 # name, what it's for: the main system's, then the recovery system's.
 main=(
 	"patches|packages, local patches on their way upstream, usage, AI reviews (a TUI)"
-	"mail|mail: sync, unlock, which PDFs go to Nextcloud, top senders"
+	"mail|mail: read and write it (view), sync, the family archive, top senders"
+	"documents|the family archive's PDFs, and scanning new ones into it (a TUI)"
 	"nosnap|keep rebuildable folders out of the btrfs snapshots"
 	"clean|empty build output untouched for 7 days (daily: deck-clean.timer)"
 	"terminals|reboot or log out with the terminals coming back (--reboot, --relogin)"

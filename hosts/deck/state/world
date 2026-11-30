@@ -49,7 +49,7 @@ gui-libs/greetd
 gui-wm/niri
 llvm-core/clang
 mail-client/aerc
-mail-client/mmm
+mail-client/deck-mail
 mail-filter/bogofilter
 mail-mta/msmtp
 media-fonts/ibm-plex

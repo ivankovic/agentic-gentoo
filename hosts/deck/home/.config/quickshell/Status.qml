@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// What the status bar shows, as deck-status (usr-local/bin/deck-status, a user service) gathered
+// What the status bar shows, as deck-status (tools/deck, a user service) gathered
 // it into ~/.local/state/deck/status.json. Reading a file never waits; refresh() asks the service
 // to gather again now (the bar does when a popup opens), and the file's change updates the bar.
 Singleton {

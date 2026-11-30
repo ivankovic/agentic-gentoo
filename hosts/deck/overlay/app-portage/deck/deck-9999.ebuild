@@ -10,7 +10,7 @@ RUST_MIN_VER="1.88.0"
 
 inherit cargo git-r3 systemd
 
-DESCRIPTION="Installed packages, their origin, local patches, upstream state and usage"
+DESCRIPTION="Installed packages, their origin, local patches, upstream state and usage; documents"
 HOMEPAGE="https://github.com/ivankovic/agentic-gentoo/tree/main/tools/deck"
 EGIT_REPO_URI="https://github.com/ivankovic/agentic-gentoo.git"
 EGIT_BRANCH="main"
@@ -24,7 +24,10 @@ SLOT="0"
 
 # rusqlite links the system's SQLite.
 DEPEND="dev-db/sqlite:3"
-RDEPEND="${DEPEND}"
+# deck-documents: MuPDF joins scanned pages; Tesseract reads them (optional: without it, no text).
+RDEPEND="${DEPEND}
+	app-text/mupdf
+"
 BDEPEND="virtual/pkgconfig"
 
 src_unpack() {
@@ -37,7 +40,7 @@ src_unpack() {
 
 src_install() {
 	local t="$(cargo_target_dir)"
-	dobin "${t}/deck-patches" "${t}/deck-focusd"
+	dobin "${t}"/deck-{patches,focusd,documents,attention,clean,status,terminals}
 	# A root service: not in a user's PATH.
 	dosbin "${t}/deck-usaged"
 	systemd_dounit systemd/deck-usaged.service

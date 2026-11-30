@@ -1,0 +1,28 @@
+[package]
+name = "deck-mail"
+version = "0.1.0"
+edition = "2024"
+description = "deck-mail: mail on deck — reading it (view), the family archive, sync"
+publish = false
+
+[dependencies]
+anyhow = "1.0.104"
+charset = "0.1.5"
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+fancy-regex = "0.20.2"
+html2text = { version = "0.17.3", default-features = false }
+mail-builder = "1.0.0"
+mailparse = "0.18.0"
+ratatui = "0.30"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1", features = ["unbounded_depth"] }
+sha2 = "0.10.9"
+unicode-normalization = "0.1.26"
+unicode-width = "0.2.2"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+webpki-roots = "1"
+whatlang = "0.18.0"
+
+[profile.release]
+lto = "thin"

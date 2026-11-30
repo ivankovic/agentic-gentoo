@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate: [tools/deck, tools/mmm]
+        crate: [tools/deck, tools/deck-mail]
     defaults:
       run:
         working-directory: ${{ matrix.crate }}
@@ -37,8 +37,8 @@ jobs:
             ~/.cargo/git
             ${{ matrix.crate }}/target
           key: cargo-${{ matrix.crate }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.crate)) }}
-      # tools/deck has never been through rustfmt as a whole; mmm has.
-      - if: matrix.crate == 'tools/mmm'
+      # tools/deck has never been through rustfmt as a whole; tools/deck-mail has.
+      - if: matrix.crate == 'tools/deck-mail'
         run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
@@ -107,4 +107,4 @@ jobs:
         with:
           tool: cargo-audit
       - run: cargo audit --file tools/deck/Cargo.lock
-      - run: cargo audit --file tools/mmm/Cargo.lock
+      - run: cargo audit --file tools/deck-mail/Cargo.lock

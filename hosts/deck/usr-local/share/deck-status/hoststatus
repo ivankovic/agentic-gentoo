@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""hoststatus: one server's state as JSON, for deck's status bar (usr-local/bin/deck-status).
+"""hoststatus: one server's state as JSON, for deck's status bar (deck-status, tools/deck).
 
 Installed on a server as ~/.local/bin/deck-hoststatus and run only through a key restricted to it
 in ~/.ssh/authorized_keys (restrict,command="..."), so that key can do nothing else. Read-only:

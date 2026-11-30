@@ -149,7 +149,7 @@ __prompt() {
 PROMPT_COMMAND=__prompt
 
 # A terminal reopened after a crash or a flat battery (deck-terminals): its last command goes on
-# ↑, and runs again at the first prompt when DECK_RESTORE_RUN is set (ssh, nvim, vim, mmm, deck,
+# ↑, and runs again at the first prompt when DECK_RESTORE_RUN is set (ssh, nvim, vim, deck mail view, deck,
 # claude --resume, vibe --resume). At the first prompt, since bash reads the history file only
 # after .bashrc.
 if [[ -n ${DECK_RESTORE_CMD-} ]]; then
