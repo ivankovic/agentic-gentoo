@@ -292,7 +292,10 @@ mod tests {
         assert!(x.contains("<scan:XResolution>600</scan:XResolution>"));
         assert!(x.contains("<pwg:Width>2480</pwg:Width><pwg:Height>3508</pwg:Height>"));
         let base = "http://198.51.100.5/eSCL";
-        assert_eq!(join(base, "/eSCL/ScanJobs/7/"), "http://198.51.100.5/eSCL/ScanJobs/7");
+        assert_eq!(
+            join(base, "/eSCL/ScanJobs/7/"),
+            "http://198.51.100.5/eSCL/ScanJobs/7"
+        );
         assert_eq!(
             join(base, "http://198.51.100.5:80/eSCL/ScanJobs/7"),
             "http://198.51.100.5:80/eSCL/ScanJobs/7"

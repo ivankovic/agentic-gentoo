@@ -51,7 +51,9 @@ store=${XDG_STATE_HOME:-$HOME/.local/state}/git-guard
 
 # The directory git will work in, from the leading -C options (git's own order), and the
 # subcommand: the first argument that isn't a global option.
-dir=$PWD sub= gitdir_opt=${GIT_DIR-}
+dir=$PWD
+sub=
+gitdir_opt=${GIT_DIR-}
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do
 	a=${args[i]}
@@ -239,6 +241,7 @@ guarded() {
 trust() {
 	local dirs=("$@") d
 	if [[ ${dirs[0]-} = --all ]]; then
+		# shellcheck disable=SC2154  # roots comes from the sourced roots.sh
 		mapfile -t dirs < <(find "${roots[@]}" -mindepth 2 -maxdepth 4 -name .git -prune -printf '%h\n' 2>/dev/null)
 	fi
 	((${#dirs[@]})) || dirs=("$dir") # -C DIR trust, as the refusal suggests

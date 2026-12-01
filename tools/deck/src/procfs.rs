@@ -126,7 +126,9 @@ pub struct CpuStat(File);
 
 impl CpuStat {
     pub fn open(path: &str) -> Option<CpuStat> {
-        File::open(format!("/sys/fs/cgroup{path}/cpu.stat")).ok().map(CpuStat)
+        File::open(format!("/sys/fs/cgroup{path}/cpu.stat"))
+            .ok()
+            .map(CpuStat)
     }
 
     /// The CPU total, from the first line; None once the cgroup is gone.

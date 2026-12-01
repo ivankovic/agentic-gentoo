@@ -66,7 +66,7 @@ jhome=${XDG_DATA_HOME:-$HOME/.local/share}/jail/home
 DNS_ADDR=169.254.1.1
 orig=("$@")
 
-nosrc= chdir= extra=() rwdirs=()
+nosrc='' chdir='' extra=() rwdirs=()
 while (($#)); do
 	case $1 in
 	--no-src) nosrc=1 ;;
@@ -145,6 +145,7 @@ args=(
 tiocsti=
 read -r tiocsti </proc/sys/dev/tty/legacy_tiocsti 2>/dev/null || true
 [[ $tiocsti == 0 ]] || args+=(--new-session)
+# shellcheck disable=SC2154  # roots comes from the sourced roots.sh
 [[ -n $nosrc ]] || for r in "${roots[@]}"; do args+=(--bind "$r" "$r"); done
 
 ro=(
@@ -214,7 +215,7 @@ if ((${#gits[@]})); then
 		for f in "$repo/.claude/settings.json" "$repo/.claude/settings.local.json"; do
 			[[ -e $f || -L $f ]] && pin "$f" "$repo"
 		done
-		cfg= hooks=
+		cfg='' hooks=''
 		[[ -f $git/config ]] && { IFS= read -rd '' cfg <"$git/config" || true; }
 		if [[ ${cfg,,} == *hookspath* ]]; then
 			# The file itself, read by the real git: no include, nothing run. From /: git would read

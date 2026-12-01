@@ -58,7 +58,8 @@ addresses, other machines' configuration. Four layers keep them out:
   account or phone number, coordinates to four decimals; pictures that carry a position or other
   metadata; files over 5 MiB; links to absolute paths; data and leftovers by name (databases,
   logs, `*.jsonl`, mail, captures, agent sessions, documents, `*.orig`, `*.bak`); another host's
-  directory under `hosts/`; and an author or committer address that no commit on a remote
+  directory under `hosts/` (only the ones a commit on a remote carries are this repository's own,
+  as with mail addresses); and an author or committer address that no commit on a remote
   carries yet (a wrong `user.email`). What is public on purpose is allowed by rule in
   [.githooks/scan-allow](.githooks/scan-allow); addresses that already published commits here
   are allowed as mail addresses. `pre-push` then runs every test ([tests/run.sh](tests/run.sh));

@@ -49,7 +49,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$root"
 
 host=$(hostname)
-mode=diff
+mode='diff'
 for arg in "$@"; do
   case $arg in
     diff | apply | list | untracked) mode=$arg ;;
@@ -307,7 +307,7 @@ done
 ((ndirty)) && echo "$ndirty file(s) marked NOT COMMITTED: the diff above is what goes in, not a reviewed commit."
 # Files git doesn't track yet are not installed. One that a file above needs (a script's new
 # library) would be missing on the system: say so before anything goes in.
-new=$(git -C "$dir" ls-files --others --exclude-standard -- home etc portage usr-local 2>/dev/null || true)
+new=$(git -C "$dir" ls-files --others --exclude-standard -- home etc portage usr-local recovery 2>/dev/null || true)
 if [[ -n $new ]]; then
   echo "Not tracked by git, so NOT installed (git add them first if the files above need them):"
   sed 's/^/  /' <<<"$new"

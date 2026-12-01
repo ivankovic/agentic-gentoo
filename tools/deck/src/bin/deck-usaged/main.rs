@@ -644,7 +644,9 @@ impl Daemon {
         for (pid, st) in fresh.drain(..) {
             // Opened after the stat was read: the PID must still be that process.
             let Some(f) = StatFile::open(pid) else { continue };
-            let Some((ticks, start)) = f.times(&mut self.buf) else { continue };
+            let Some((ticks, start)) = f.times(&mut self.buf) else {
+                continue;
+            };
             if start != st.start {
                 continue;
             }
@@ -894,7 +896,10 @@ impl Daemon {
 fn prune(store: &mut Store) {
     match store.prune(unix_now()) {
         Ok(0) => {}
-        Ok(n) => eprintln!("deck-usaged: dropped {n} rows older than {} days", store::KEEP_DAYS),
+        Ok(n) => eprintln!(
+            "deck-usaged: dropped {n} rows older than {} days",
+            store::KEEP_DAYS
+        ),
         Err(e) => eprintln!("deck-usaged: dropping old rows failed: {e:#}"),
     }
 }

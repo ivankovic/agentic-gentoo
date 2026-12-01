@@ -252,6 +252,13 @@ t pass "pre-push: commits already on a remote are not scanned again" - push "ref
 
 # --- private details: people, networks, pictures, authors ---------------------------------
 new_repo
+# This repository's own host: committed, and on a remote. Any other directory under hosts/ is
+# another machine's configuration and is refused.
+mkdir -p "$repo/hosts/deck/etc"
+printf 'x\n' >"$repo/hosts/deck/etc/fstab"
+git -C "$repo" add -f hosts/deck
+commit -m 'the own host'
+git -C "$repo" update-ref refs/remotes/origin/main HEAD
 at="@"
 staged_line block mail-address "write to jane.doe${at}mailbox.org today"
 staged_line pass - "write to jane${at}example.org or run journald${at}vitals.conf"
@@ -270,13 +277,16 @@ staged_line pass - 'wlsunset -l 47.4 -L 8.5, sha 1234 5678, +2 lines, version 2.
 staged_line block json-web-token "eyJ""hbGciOiJIUzI1NiJ9.eyJ""zdWIiOiIxMjM0NTY3ODkwIn0.abcdefghij"
 staged_line block app-password "nextcloud: Ab3dE""-fG5hJ-kL7mN-pQ9rS-tU2vW"
 staged_line block otp-secret "otpauth""://totp/x?sec""ret=JBSWY3DPEHPK3PXP"
-for path in hosts/core/etc/fstab state/usage.db notes/session.jsonl build.log .claude/todo.md \
-  doc/invoice.pdf src/main.rs.orig mail/a.eml; do
+for path in hosts/core/etc/fstab hosts/laptop/etc/fstab state/usage.db notes/session.jsonl \
+  build.log .claude/todo.md doc/invoice.pdf src/main.rs.orig mail/a.eml; do
   printf 'x\n' | stage "$path"
   t block "path: $path" 'denied path' "$scan" --staged
 done
 printf 'x\n' | stage hosts/deck/etc/fstab
 t pass "path: hosts/deck/etc/fstab" - "$scan" --staged
+printf 'x\n' | stage hosts/other/etc/keys
+commit -m 'a foreign host'
+t block "another host's directory in a commit" 'denied path' "$scan" --range HEAD~1..HEAD
 
 # A link out of the repository, and one inside it.
 git -C "$repo" read-tree --empty

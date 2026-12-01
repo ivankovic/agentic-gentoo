@@ -118,7 +118,10 @@ impl Kind {
 pub enum Subject {
     Local(Local),
     /// `watched`: listed in review.toml; otherwise a package shown for its CPU use.
-    Package { watched: Option<Watched>, cp: String },
+    Package {
+        watched: Option<Watched>,
+        cp: String,
+    },
 }
 
 impl Subject {
@@ -255,8 +258,17 @@ pub fn versions(repo: &Path, subjects: &[Subject]) -> HashMap<String, Versions> 
                 .iter()
                 .filter_map(|(c, p)| Some((version_of(c, &cp), PathBuf::from(p.as_ref()?))))
                 .collect();
-            let update = best.filter(|b| Some(b) != installed.as_ref() && !q.installed.iter().any(|c| version_of(c, &cp) == *b));
-            out.insert(cp, Versions { installed, update, ebuilds });
+            let update = best.filter(|b| {
+                Some(b) != installed.as_ref() && !q.installed.iter().any(|c| version_of(c, &cp) == *b)
+            });
+            out.insert(
+                cp,
+                Versions {
+                    installed,
+                    update,
+                    ebuilds,
+                },
+            );
         }
     }
     for s in subjects {
@@ -270,7 +282,13 @@ pub fn versions(repo: &Path, subjects: &[Subject]) -> HashMap<String, Versions> 
                 .ok()
                 .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
                 .filter(|c| !c.is_empty());
-            out.insert(s.name(), Versions { installed: commit, ..Default::default() });
+            out.insert(
+                s.name(),
+                Versions {
+                    installed: commit,
+                    ..Default::default()
+                },
+            );
         }
     }
     out
@@ -357,14 +375,21 @@ impl Finding {
     }
 
     pub fn status_label(&self) -> &'static str {
-        let s = if self.status.is_empty() { "open" } else { self.status.as_str() };
+        let s = if self.status.is_empty() {
+            "open"
+        } else {
+            self.status.as_str()
+        };
         DECISIONS.iter().find(|d| d.0 == s).map_or("open", |d| d.1)
     }
 
     /// Whether the severity is one a prompt asks for. The scan takes no verdict from one that
     /// isn't: `rank` would file it under low.
     pub fn severity_known(&self) -> bool {
-        matches!(self.severity.to_ascii_lowercase().as_str(), "critical" | "high" | "medium" | "low" | "fix")
+        matches!(
+            self.severity.to_ascii_lowercase().as_str(),
+            "critical" | "high" | "medium" | "low" | "fix"
+        )
     }
 
     /// 0 high (critical too), 1 medium, 2 low and anything else.
@@ -444,7 +469,11 @@ pub fn counts_label(c: [usize; 3], none: &str) -> String {
         .filter(|(n, _)| **n > 0)
         .map(|(n, s)| format!("{n}{s}"))
         .collect();
-    if parts.is_empty() { none.into() } else { parts.join(" ") }
+    if parts.is_empty() {
+        none.into()
+    } else {
+        parts.join(" ")
+    }
 }
 
 /// A finding as listed: which run it came from and its place in that run.
@@ -460,7 +489,13 @@ pub fn findings<'a>(runs: &'a [Run], subject: &str, all: bool) -> Vec<Listed<'a>
     let mut out: Vec<Listed> = runs
         .iter()
         .filter(|r| r.subject == subject && r.status == "done")
-        .flat_map(|r| r.findings.iter().enumerate().map(move |(index, finding)| Listed { run: r, index, finding }))
+        .flat_map(|r| {
+            r.findings.iter().enumerate().map(move |(index, finding)| Listed {
+                run: r,
+                index,
+                finding,
+            })
+        })
         .filter(|l| all || l.finding.is_open())
         .collect();
     out.sort_by(|a, b| {
@@ -486,12 +521,22 @@ pub fn open_counts(runs: &[Run], subject: &str) -> [usize; 3] {
 /// Records a decision about finding `index` of run `id`.
 pub fn decide(id: &str, index: usize, status: &str, note: &str, by: &str) -> Result<()> {
     if !DECISIONS.iter().any(|d| d.0 == status) {
-        bail!("no decision {status}: {}", DECISIONS.iter().map(|d| d.0).collect::<Vec<_>>().join(", "));
+        bail!(
+            "no decision {status}: {}",
+            DECISIONS.iter().map(|d| d.0).collect::<Vec<_>>().join(", ")
+        );
     }
     let path = state_dir().join("runs").join(format!("{id}.json"));
     let mut r: Run = serde_json::from_slice(&std::fs::read(&path).with_context(|| format!("no run {id}"))?)?;
-    let f = r.findings.get_mut(index).with_context(|| format!("run {id} has no finding {index}"))?;
-    f.status = if status == "open" { String::new() } else { status.into() };
+    let f = r
+        .findings
+        .get_mut(index)
+        .with_context(|| format!("run {id} has no finding {index}"))?;
+    f.status = if status == "open" {
+        String::new()
+    } else {
+        status.into()
+    };
     f.note = note.trim().to_string();
     f.decided = Some(chrono::Local::now().timestamp());
     f.decided_by = by.into();
@@ -520,7 +565,11 @@ fn known(runs: &[Run], subject: &str, kind: Option<Kind>) -> (String, Vec<(Strin
             l.run.kind.label(),
             l.run.version,
             l.finding.place,
-            if l.finding.note.is_empty() { String::new() } else { format!(" — decided: {}", l.finding.note) }
+            if l.finding.note.is_empty() {
+                String::new()
+            } else {
+                format!(" — decided: {}", l.finding.note)
+            }
         );
     }
     (t, refs)
@@ -544,7 +593,10 @@ pub fn parse_resolved(report: &str) -> Vec<(String, String)> {
     let Some(start) = report.rfind("```resolved") else {
         return vec![];
     };
-    let body = report[start + "```resolved".len()..].split("```").next().unwrap_or("");
+    let body = report[start + "```resolved".len()..]
+        .split("```")
+        .next()
+        .unwrap_or("");
     serde_json::from_str::<Vec<R>>(body.trim())
         .unwrap_or_default()
         .into_iter()
@@ -566,8 +618,16 @@ fn recheck_prompt(s: &Subject, version: &str, known: &str) -> String {
          where and how) or cannot tell, and why. Then a fenced code block tagged `findings` holding \
          [] and, after it, the resolved block.\n\n{RESOLVED}",
         s.name(),
-        if s.paths().is_empty() { String::new() } else { format!(": {}", s.paths().join(", ")) },
-        if s.focus().is_empty() { String::new() } else { format!("What it is: {}\n\n", s.focus()) },
+        if s.paths().is_empty() {
+            String::new()
+        } else {
+            format!(": {}", s.paths().join(", "))
+        },
+        if s.focus().is_empty() {
+            String::new()
+        } else {
+            format!("What it is: {}\n\n", s.focus())
+        },
     )
 }
 
@@ -604,7 +664,10 @@ pub enum Need {
     /// Nothing reviewed yet: the whole of it.
     Baseline,
     /// An earlier version was reviewed: the difference.
-    Delta { from: String, to: String },
+    Delta {
+        from: String,
+        to: String,
+    },
     /// The version that matters was reviewed.
     Current,
     /// No version known (not installed, not in the repository).
@@ -613,8 +676,13 @@ pub enum Need {
 
 /// The latest finished review of a subject for a kind, and the one running, if any.
 pub fn latest<'a>(runs: &'a [Run], subject: &str, kind: Kind) -> (Option<&'a Run>, Option<&'a Run>) {
-    let mine = runs.iter().filter(|r| r.subject == subject && r.kind == kind && r.mode.is_empty());
-    let done = mine.clone().filter(|r| r.status == "done").max_by_key(|r| r.finished);
+    let mine = runs
+        .iter()
+        .filter(|r| r.subject == subject && r.kind == kind && r.mode.is_empty());
+    let done = mine
+        .clone()
+        .filter(|r| r.status == "done")
+        .max_by_key(|r| r.finished);
     let running = mine.filter(|r| r.status == "running").max_by_key(|r| r.started);
     (done, running)
 }
@@ -676,7 +744,13 @@ fn jail() -> Command {
 }
 
 /// The source of a subject at a version, prepared once and kept: `<cache>/src/<slug>/<version>`.
-pub fn prepare(repo: &Path, s: &Subject, version: &str, v: &Versions, log: &mut dyn Write) -> Result<PathBuf> {
+pub fn prepare(
+    repo: &Path,
+    s: &Subject,
+    version: &str,
+    v: &Versions,
+    log: &mut dyn Write,
+) -> Result<PathBuf> {
     let dir = cache_dir().join("src").join(s.slug()).join(version);
     // Our code is extracted by its paths: kept only while they are the same.
     let paths = dir.with_file_name(format!("{version}.paths"));
@@ -722,7 +796,9 @@ pub fn prepare(repo: &Path, s: &Subject, version: &str, v: &Versions, log: &mut 
                 None => find_ebuild(&format!("{cp}-{version}"))
                     .with_context(|| format!("{cp}-{version}: its ebuild is no longer in the repository"))?,
             };
-            let work = cache_dir().join("portage").join(format!("{}-{version}", s.slug()));
+            let work = cache_dir()
+                .join("portage")
+                .join(format!("{}-{version}", s.slug()));
             if !portage_unpack(cp, version, &ebuild, &work, log)? {
                 std::fs::write(dir.with_file_name(format!("{version}.unpatched")), "")?;
             }
@@ -741,7 +817,13 @@ pub fn prepare(repo: &Path, s: &Subject, version: &str, v: &Versions, log: &mut 
 /// first). Gentoo's patches and ours are applied when the prepare phase works; when it doesn't
 /// (some need build tools a package from the binhost never pulled in), upstream's source is
 /// unpacked as it is. Returns whether the patches are in.
-pub fn portage_unpack(cp: &str, version: &str, ebuild: &Path, work: &Path, log: &mut dyn Write) -> Result<bool> {
+pub fn portage_unpack(
+    cp: &str,
+    version: &str,
+    ebuild: &Path,
+    work: &Path,
+    log: &mut dyn Write,
+) -> Result<bool> {
     let repo_root = ebuild.ancestors().nth(3).context("ebuild path")?;
     // The build's own work directory, and the downloads (Portage checks them against the
     // Manifest): what it can write. Not the rest of the cache, where sources are kept and reused
@@ -750,14 +832,19 @@ pub fn portage_unpack(cp: &str, version: &str, ebuild: &Path, work: &Path, log: 
     let _ = std::fs::remove_dir_all(work);
     std::fs::create_dir_all(work)?;
     std::fs::create_dir_all(&dist)?;
-    writeln!(log, "deck-patches: fetching and unpacking {cp}-{version}, in the jail")?;
+    writeln!(
+        log,
+        "deck-patches: fetching and unpacking {cp}-{version}, in the jail"
+    )?;
     // `ebuild clean <phase>` in the jail, as the user, with our own temporary and download
     // directories; what is already downloaded is linked from the system's.
     let ebuild_phase = |phase: &str, log: &mut dyn Write| -> Result<bool> {
         // The installed-package database too: ebuilds ask it what is installed (Rust for a Rust
         // package, Vala for GMime's prepare), and without it nothing is.
         let mut c = jail();
-        c.args(["--ro", "/var/db/repos", "--ro", "/var/db/pkg"]).arg("--ro").arg(repo_root);
+        c.args(["--ro", "/var/db/repos", "--ro", "/var/db/pkg"])
+            .arg("--ro")
+            .arg(repo_root);
         if Path::new("/var/cache/distfiles").is_dir() {
             c.args(["--ro", "/var/cache/distfiles"]);
         }
@@ -781,7 +868,10 @@ pub fn portage_unpack(cp: &str, version: &str, ebuild: &Path, work: &Path, log: 
     if ebuild_phase("prepare", log)? {
         return Ok(true);
     }
-    writeln!(log, "deck-patches: prepare failed; unpacking without Gentoo's patches")?;
+    writeln!(
+        log,
+        "deck-patches: prepare failed; unpacking without Gentoo's patches"
+    )?;
     if !ebuild_phase("unpack", log)? {
         bail!("ebuild {} unpack failed", ebuild.display());
     }
@@ -791,14 +881,19 @@ pub fn portage_unpack(cp: &str, version: &str, ebuild: &Path, work: &Path, log: 
 /// Where Portage unpacks a package, relative to its PORTAGE_TMPDIR: `portage/<cat>/<pf>/work`.
 pub fn portage_workdir(cp: &str, version: &str) -> PathBuf {
     let (cat, pn) = cp.split_once('/').unwrap_or(("", cp));
-    Path::new("portage").join(cat).join(format!("{pn}-{version}")).join("work")
+    Path::new("portage")
+        .join(cat)
+        .join(format!("{pn}-{version}"))
+        .join("work")
 }
 
 /// ROOT/REL, checked to really be there: not reached through a symlink, which the build could
 /// have made to lead a read-only mount anywhere.
 pub fn checked_dir(root: &Path, rel: &Path) -> Result<PathBuf> {
     let dir = root.join(rel);
-    let real = dir.canonicalize().with_context(|| format!("reading {}", dir.display()))?;
+    let real = dir
+        .canonicalize()
+        .with_context(|| format!("reading {}", dir.display()))?;
     if real != root.canonicalize()?.join(rel) {
         bail!("{} leads elsewhere ({})", dir.display(), real.display());
     }
@@ -978,7 +1073,13 @@ pub fn run(repo: &Path, req: Request, v: &Versions, log: &mut dyn Write) -> Resu
     let all = runs();
     let need = need(&all, &s.name(), req.kind, v);
     let (target, from) = if req.recheck {
-        (v.installed.clone().or(v.target().map(String::from)).context("no version to check")?, None)
+        (
+            v.installed
+                .clone()
+                .or(v.target().map(String::from))
+                .context("no version to check")?,
+            None,
+        )
     } else {
         let target = v.target().context("no version to review")?.to_string();
         let from = match need {
@@ -999,17 +1100,14 @@ pub fn run(repo: &Path, req: Request, v: &Versions, log: &mut dyn Write) -> Resu
         s.slug(),
         req.kind.label()
     );
-    let report = state_dir()
-        .join("reports")
-        .join(s.slug())
-        .join(format!(
-            "{}-{}{}-{}-{}.md",
-            if req.recheck { "recheck" } else { req.kind.label() },
-            from.as_deref().map(|f| format!("{f}..")).unwrap_or_default(),
-            target,
-            req.agent.name,
-            now.format("%Y%m%d-%H%M")
-        ));
+    let report = state_dir().join("reports").join(s.slug()).join(format!(
+        "{}-{}{}-{}-{}.md",
+        if req.recheck { "recheck" } else { req.kind.label() },
+        from.as_deref().map(|f| format!("{f}..")).unwrap_or_default(),
+        target,
+        req.agent.name,
+        now.format("%Y%m%d-%H%M")
+    ));
     let mut r = Run {
         id,
         subject: s.name(),
@@ -1026,7 +1124,11 @@ pub fn run(repo: &Path, req: Request, v: &Versions, log: &mut dyn Write) -> Resu
         report: report.clone(),
         seen: false,
         auto: req.auto,
-        mode: if req.recheck { "recheck".into() } else { String::new() },
+        mode: if req.recheck {
+            "recheck".into()
+        } else {
+            String::new()
+        },
     };
     r.save()?;
     let res = (|| -> Result<Vec<Finding>> {
@@ -1048,10 +1150,17 @@ pub fn run(repo: &Path, req: Request, v: &Versions, log: &mut dyn Write) -> Resu
                 format!(
                     "# No change\n\n{} {old} and {target} are the same{}. Nothing to review.\n\n```findings\n[]\n```\n",
                     s.name(),
-                    if s.paths().is_empty() { String::new() } else { format!(" in {}", s.paths().join(", ")) }
+                    if s.paths().is_empty() {
+                        String::new()
+                    } else {
+                        format!(" in {}", s.paths().join(", "))
+                    }
                 ),
             )?;
-            writeln!(log, "deck-patches: {old} → {target}: no change, nothing to review")?;
+            writeln!(
+                log,
+                "deck-patches: {old} → {target}: no change, nothing to review"
+            )?;
             return Ok(vec![]);
         }
         let text = if req.recheck {
@@ -1060,7 +1169,14 @@ pub fn run(repo: &Path, req: Request, v: &Versions, log: &mut dyn Write) -> Resu
             prompt(s, req.kind, &target, diffed, &req.usage, unpatched, &known_text)
         };
         let (out, err) = report_files(&report)?;
-        writeln!(log, "deck-patches: {} reviewing {} ({}) in {}", req.agent.name, s.name(), req.kind.label(), dir.display())?;
+        writeln!(
+            log,
+            "deck-patches: {} reviewing {} ({}) in {}",
+            req.agent.name,
+            s.name(),
+            req.kind.label(),
+            dir.display()
+        )?;
         run_agent(req.agent, &dir, &text, out, err)
             .with_context(|| format!("its errors are in {}", report.with_extension("log").display()))?;
         let text = std::fs::read_to_string(&report)?;
@@ -1077,7 +1193,10 @@ pub fn run(repo: &Path, req: Request, v: &Versions, log: &mut dyn Write) -> Resu
                 continue;
             };
             if *found_in == target {
-                writeln!(log, "deck-patches: {reference} not taken as fixed: found in this same version, {target}")?;
+                writeln!(
+                    log,
+                    "deck-patches: {reference} not taken as fixed: found in this same version, {target}"
+                )?;
                 continue;
             }
             let note = format!("fixed in {target}: {evidence}");
@@ -1111,12 +1230,21 @@ pub fn run(repo: &Path, req: Request, v: &Versions, log: &mut dyn Write) -> Resu
 /// The report file and, beside it, the log for the agent's errors.
 pub fn report_files(report: &Path) -> Result<(std::fs::File, std::fs::File)> {
     std::fs::create_dir_all(report.parent().context("report path")?)?;
-    Ok((std::fs::File::create(report)?, std::fs::File::create(report.with_extension("log"))?))
+    Ok((
+        std::fs::File::create(report)?,
+        std::fs::File::create(report.with_extension("log"))?,
+    ))
 }
 
 /// Runs an agent, any of review.toml's: in `jail --no-src` with only DIR mounted, read-only, and
 /// started there. It reads PROMPT on stdin and writes its report to OUT, its errors to ERR.
-pub fn run_agent(agent: &Agent, dir: &Path, prompt: &str, out: std::fs::File, err: std::fs::File) -> Result<()> {
+pub fn run_agent(
+    agent: &Agent,
+    dir: &Path,
+    prompt: &str,
+    out: std::fs::File,
+    err: std::fs::File,
+) -> Result<()> {
     let mut c = jail();
     c.arg("--ro")
         .arg(dir)
@@ -1133,7 +1261,10 @@ pub fn run_agent(agent: &Agent, dir: &Path, prompt: &str, out: std::fs::File, er
 /// before it has read the prompt is an error like any other exit, for the caller to record:
 /// `deck patches` otherwise dies on a closed pipe, as command-line tools do (main).
 fn feed(c: &mut Command, name: &str, prompt: &str) -> Result<()> {
-    let mut child = c.stdin(Stdio::piped()).spawn().with_context(|| format!("starting the agent {name} in the jail"))?;
+    let mut child = c
+        .stdin(Stdio::piped())
+        .spawn()
+        .with_context(|| format!("starting the agent {name} in the jail"))?;
     let mut stdin = child.stdin.take().unwrap();
     // After the spawn: the agent keeps the default.
     let before = unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN) };
@@ -1155,7 +1286,14 @@ fn feed(c: &mut Command, name: &str, prompt: &str) -> Result<()> {
 }
 
 /// Starts `deck patches review run` as a user unit, so it goes on after the caller is gone.
-pub fn start(host_dir: &Path, subject: &str, kind: Kind, agent: &str, full: bool, recheck: bool) -> Result<()> {
+pub fn start(
+    host_dir: &Path,
+    subject: &str,
+    kind: Kind,
+    agent: &str,
+    full: bool,
+    recheck: bool,
+) -> Result<()> {
     let exe = std::env::current_exe().context("finding deck")?;
     let slug = subject.replace(['/', ' '], "_");
     let mut c = Command::new("systemd-run");
@@ -1165,7 +1303,10 @@ pub fn start(host_dir: &Path, subject: &str, kind: Kind, agent: &str, full: bool
             kind.label(),
             chrono::Local::now().format("%H%M%S")
         ))
-        .arg(format!("--description=deck: {} review of {subject}", kind.label()))
+        .arg(format!(
+            "--description=deck: {} review of {subject}",
+            kind.label()
+        ))
         .arg("--")
         .arg(exe)
         .arg("--host-dir")
@@ -1257,18 +1398,20 @@ const BUSY_PCT: f64 = 0.5;
 
 /// Every subject, best next first: our code and the watched packages, and the installed packages
 /// busy enough to be worth a performance review (not -bin ones or live ebuilds: no source to read).
-pub fn board(cfg: &Config, repo: &Path, pkgs: &[crate::vdb::Pkg], usage: Option<&crate::usage::Usage>) -> Vec<Item> {
+pub fn board(
+    cfg: &Config,
+    repo: &Path,
+    pkgs: &[crate::vdb::Pkg],
+    usage: Option<&crate::usage::Usage>,
+) -> Vec<Item> {
     let share = |label: &str| -> (f64, f64) {
         let Some(u) = usage else { return (0.0, 0.0) };
-        u.rows
-            .iter()
-            .find(|r| r.label == label)
-            .map_or((0.0, 0.0), |r| {
-                (
-                    crate::usage::pct(r.cpu_us, u.total_cpu_us),
-                    crate::usage::pct(r.code_samples, u.total_samples),
-                )
-            })
+        u.rows.iter().find(|r| r.label == label).map_or((0.0, 0.0), |r| {
+            (
+                crate::usage::pct(r.cpu_us, u.total_cpu_us),
+                crate::usage::pct(r.code_samples, u.total_samples),
+            )
+        })
     };
     let busy = pkgs
         .iter()
@@ -1311,13 +1454,19 @@ pub fn rescore(items: &mut [Item], runs: &[Run]) {
         i.security_score = score(&i.security, security_stake(i.subject.tier()));
         i.performance_score = score(&i.performance, performance_stake(i.cpu_pct, i.code_pct));
     }
-    items.sort_by(|a, b| b.score().total_cmp(&a.score()).then(a.subject.name().cmp(&b.subject.name())));
+    items.sort_by(|a, b| {
+        b.score()
+            .total_cmp(&a.score())
+            .then(a.subject.name().cmp(&b.subject.name()))
+    });
 }
 
 /// When the run records last changed: saving one renames it into place, which changes the
 /// directory's modification time.
 pub fn runs_changed() -> Option<std::time::SystemTime> {
-    std::fs::metadata(state_dir().join("runs")).and_then(|m| m.modified()).ok()
+    std::fs::metadata(state_dir().join("runs"))
+        .and_then(|m| m.modified())
+        .ok()
 }
 
 /// How a package was used, as deck-usaged measured it, for the performance prompt.
@@ -1346,12 +1495,24 @@ pub fn usage_text(db: &Path, label: &str, days: f64) -> String {
         r.spikes
     );
     if let Ok((runs, ran_by)) = crate::usage::code(db, days, label) {
-        let list = |v: &Vec<(String, i64)>| v.iter().take(6).map(|(l, n)| format!("{l} ({n})")).collect::<Vec<_>>().join(", ");
+        let list = |v: &Vec<(String, i64)>| {
+            v.iter()
+                .take(6)
+                .map(|(l, n)| format!("{l} ({n})"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
         if !runs.is_empty() {
-            t += &format!("- profile samples while it ran, by the code they were in: {}\n", list(&runs));
+            t += &format!(
+                "- profile samples while it ran, by the code they were in: {}\n",
+                list(&runs)
+            );
         }
         if !ran_by.is_empty() {
-            t += &format!("- profile samples in its code, by the program running it: {}\n", list(&ran_by));
+            t += &format!(
+                "- profile samples in its code, by the program running it: {}\n",
+                list(&ran_by)
+            );
         }
     }
     t
@@ -1404,22 +1565,51 @@ mod tests {
     #[test]
     fn what_comes_next() {
         let runs = vec![done("x/a", "1.0", 10), done("x/a", "1.1", 20)];
-        assert_eq!(need(&runs, "x/b", Kind::Security, &v("2.0", None)), Need::Baseline);
+        assert_eq!(
+            need(&runs, "x/b", Kind::Security, &v("2.0", None)),
+            Need::Baseline
+        );
         assert_eq!(need(&runs, "x/a", Kind::Security, &v("1.1", None)), Need::Current);
         assert_eq!(
             need(&runs, "x/a", Kind::Security, &v("1.1", Some("1.2"))),
-            Need::Delta { from: "1.1".into(), to: "1.2".into() }
+            Need::Delta {
+                from: "1.1".into(),
+                to: "1.2".into()
+            }
         );
-        assert_eq!(need(&runs, "x/a", Kind::Performance, &v("1.1", None)), Need::Baseline);
+        assert_eq!(
+            need(&runs, "x/a", Kind::Performance, &v("1.1", None)),
+            Need::Baseline
+        );
         let mut running = done("x/a", "1.2", 30);
         running.status = "running".into();
         let runs = [runs, vec![running]].concat();
-        assert_eq!(need(&runs, "x/a", Kind::Security, &v("1.1", Some("1.2"))), Need::Running);
+        assert_eq!(
+            need(&runs, "x/a", Kind::Security, &v("1.1", Some("1.2"))),
+            Need::Running
+        );
         // An update to review beats a first look at the same tier, and a tier 1 baseline beats
         // a tier 5 update.
         let s = security_stake;
-        assert!(score(&Need::Delta { from: "a".into(), to: "b".into() }, s(Some(3))) > score(&Need::Baseline, s(Some(3))));
-        assert!(score(&Need::Baseline, s(Some(1))) > score(&Need::Delta { from: "a".into(), to: "b".into() }, s(Some(5))));
+        assert!(
+            score(
+                &Need::Delta {
+                    from: "a".into(),
+                    to: "b".into()
+                },
+                s(Some(3))
+            ) > score(&Need::Baseline, s(Some(3)))
+        );
+        assert!(
+            score(&Need::Baseline, s(Some(1)))
+                > score(
+                    &Need::Delta {
+                        from: "a".into(),
+                        to: "b".into()
+                    },
+                    s(Some(5))
+                )
+        );
     }
 
     #[test]
@@ -1437,14 +1627,25 @@ mod tests {
 
     #[test]
     fn a_findings_block_that_does_not_parse_is_an_error() {
-        for block in ["[{\"severity\": \"high\", \"title\": \"cut off", "none", "{\"severity\": \"low\"}", ""] {
-            assert!(parse_findings(&format!("# Report\n\n```findings\n{block}\n```\n")).is_err(), "{block}");
+        for block in [
+            "[{\"severity\": \"high\", \"title\": \"cut off",
+            "none",
+            "{\"severity\": \"low\"}",
+            "",
+        ] {
+            assert!(
+                parse_findings(&format!("# Report\n\n```findings\n{block}\n```\n")).is_err(),
+                "{block}"
+            );
         }
     }
 
     #[test]
     fn severities_asked_for() {
-        let f = |severity: &str| Finding { severity: severity.into(), ..Default::default() };
+        let f = |severity: &str| Finding {
+            severity: severity.into(),
+            ..Default::default()
+        };
         assert!(f("High").severity_known() && f("medium").severity_known() && f("fix").severity_known());
         assert!(!f("").severity_known() && !f("informational").severity_known());
     }
@@ -1455,7 +1656,10 @@ mod tests {
         let prompt = "x".repeat(1 << 20);
         let mut c = Command::new("true");
         let e = feed(&mut c, "true", &prompt).unwrap_err();
-        assert!(format!("{e:#}").contains("before it had read its prompt"), "{e:#}");
+        assert!(
+            format!("{e:#}").contains("before it had read its prompt"),
+            "{e:#}"
+        );
         let mut c = Command::new("cat");
         c.stdout(Stdio::null());
         feed(&mut c, "cat", &prompt).unwrap();
@@ -1466,15 +1670,24 @@ mod tests {
         let report = "x\n```findings\n[]\n```\n```resolved\n[{\"ref\": \"F2\", \"evidence\": \"jail:120: checked\"}, {\"ref\": \"F5\"}]\n```\n";
         assert_eq!(
             parse_resolved(report),
-            [("F2".to_string(), "jail:120: checked".to_string()), ("F5".to_string(), String::new())]
+            [
+                ("F2".to_string(), "jail:120: checked".to_string()),
+                ("F5".to_string(), String::new())
+            ]
         );
         assert!(parse_resolved("```findings\n[]\n```").is_empty());
     }
 
     #[test]
     fn versions_from_atoms() {
-        assert_eq!(version_of("dev-libs/gmime-3.2.15-r2", "dev-libs/gmime"), "3.2.15-r2");
-        assert_eq!(version_of("x11-themes/font-adobe-100dpi-1.0", "x11-themes/font-adobe-100dpi"), "1.0");
+        assert_eq!(
+            version_of("dev-libs/gmime-3.2.15-r2", "dev-libs/gmime"),
+            "3.2.15-r2"
+        );
+        assert_eq!(
+            version_of("x11-themes/font-adobe-100dpi-1.0", "x11-themes/font-adobe-100dpi"),
+            "1.0"
+        );
     }
 
     #[test]

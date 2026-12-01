@@ -183,30 +183,43 @@ mod tests {
 
     #[test]
     fn prune_drops_only_what_is_older_than_it_keeps() {
-        let mut s = Store { db: Connection::open_in_memory().unwrap() };
+        let mut s = Store {
+            db: Connection::open_in_memory().unwrap(),
+        };
         s.db.execute_batch(SCHEMA).unwrap();
         let now = 1_800_000_000;
         let old = now - (KEEP_DAYS + 1) * 86400;
         let kept = now - (KEEP_DAYS - 1) * 86400;
-        let spike = |start| Spike { start, secs: 2, pkg: "a/b".into(), ctx: "user", cpu_us: 1, peak_cores: 1.0, rss_peak_kb: 1 };
+        let spike = |start| Spike {
+            start,
+            secs: 2,
+            pkg: "a/b".into(),
+            ctx: "user",
+            cpu_us: 1,
+            peak_cores: 1.0,
+            rss_peak_kb: 1,
+        };
         let a = Agg::default();
         s.flush(
             [(old, "a/b", "user", &a), (kept, "a/b", "user", &a)].into_iter(),
-            [(old, "a/lib", "a/b", "user", 1), (kept, "a/lib", "a/b", "user", 1)].into_iter(),
+            [
+                (old, "a/lib", "a/b", "user", 1),
+                (kept, "a/lib", "a/b", "user", 1),
+            ]
+            .into_iter(),
             &[spike(old), spike(kept)],
             &[],
         )
         .unwrap();
         assert_eq!(s.prune(now).unwrap(), 3);
         for (table, col) in [("usage", "hour"), ("libs", "hour"), ("spikes", "start")] {
-            let left: Vec<i64> = s
-                .db
-                .prepare(&format!("SELECT {col} FROM {table}"))
-                .unwrap()
-                .query_map([], |r| r.get(0))
-                .unwrap()
-                .map(Result::unwrap)
-                .collect();
+            let left: Vec<i64> =
+                s.db.prepare(&format!("SELECT {col} FROM {table}"))
+                    .unwrap()
+                    .query_map([], |r| r.get(0))
+                    .unwrap()
+                    .map(Result::unwrap)
+                    .collect();
             assert_eq!(left, [kept], "{table}");
         }
         assert_eq!(s.prune(now).unwrap(), 0);

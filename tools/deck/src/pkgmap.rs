@@ -217,10 +217,7 @@ mod tests {
             unowned("/home/user/.local/share/claude/versions/2.1.300"),
             "user:claude"
         );
-        assert_eq!(
-            unowned("/home/user/src/app/target/debug/app"),
-            "user:build:app"
-        );
+        assert_eq!(unowned("/home/user/src/app/target/debug/app"), "user:build:app");
         assert_eq!(
             unowned("/home/user/src/x/target/debug/deps/my_app-6f85dff91071ea47"),
             "user:build:my_app"

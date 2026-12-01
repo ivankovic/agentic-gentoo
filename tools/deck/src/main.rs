@@ -288,7 +288,11 @@ fn main() -> Result<()> {
         Some(Cmd::Mark { id, state, url, note }) => m.record(&id, state, url, note),
         Some(Cmd::Upstream { id, url }) => m.set_upstream(&id, url),
         Some(Cmd::Show { id }) => {
-            let row = m.rows.iter().find(|r| r.id == id).with_context(|| format!("no patch {id}"))?;
+            let row = m
+                .rows
+                .iter()
+                .find(|r| r.id == id)
+                .with_context(|| format!("no patch {id}"))?;
             let f = &m.files[row.file.with_context(|| format!("{id}: its file is gone"))?];
             let target = f.applies.map(|i| (m.pkgs[i].cp(), m.pkgs[i].pvr.clone()));
             patchview::show(&repo_of(&m.host_dir), &m.host_dir.join(&f.rel), target)
@@ -296,7 +300,11 @@ fn main() -> Result<()> {
         Some(Cmd::Stage { id, no_terminal }) => {
             let s = m.stage(&id)?;
             if s.fresh {
-                println!("deck-patches: staged on branch {} in {}", s.branch, s.dir.display());
+                println!(
+                    "deck-patches: staged on branch {} in {}",
+                    s.branch,
+                    s.dir.display()
+                );
             } else {
                 println!(
                     "deck-patches: branch {} in {} was there already, left as it is",
@@ -304,7 +312,9 @@ fn main() -> Result<()> {
                     s.dir.display()
                 );
             }
-            println!("deck-patches: there: git diff --cached, git commit, then deck patches fork, deck patches push, deck patches pr");
+            println!(
+                "deck-patches: there: git diff --cached, git commit, then deck patches fork, deck patches push, deck patches pr"
+            );
             if !no_terminal {
                 send::terminal(&s.dir)?;
             }
@@ -313,7 +323,9 @@ fn main() -> Result<()> {
         Some(Cmd::Pr { dir }) => {
             let pr = send::pr(&dir, true)?;
             let Some(url) = pr.url else {
-                println!("deck-patches: once the pull request is created, run deck patches pr again to mark the patch sent");
+                println!(
+                    "deck-patches: once the pull request is created, run deck patches pr again to mark the patch sent"
+                );
                 return Ok(());
             };
             let Some(row) = m.staged_on(&dir, &pr.branch) else {
@@ -330,23 +342,28 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
-        Some(Cmd::Usage { .. } | Cmd::Fork { .. } | Cmd::Push { .. } | Cmd::Review { .. } | Cmd::Scan { .. }) => unreachable!(),
+        Some(
+            Cmd::Usage { .. } | Cmd::Fork { .. } | Cmd::Push { .. } | Cmd::Review { .. } | Cmd::Scan { .. },
+        ) => unreachable!(),
     }
 }
 
 /// The repository a host directory is in: `<repo>/hosts/<host>`.
 fn repo_of(host_dir: &std::path::Path) -> PathBuf {
-    host_dir.ancestors().nth(2).map_or_else(|| host_dir.to_path_buf(), PathBuf::from)
+    host_dir
+        .ancestors()
+        .nth(2)
+        .map_or_else(|| host_dir.to_path_buf(), PathBuf::from)
 }
 
 fn review_cmd(host_dir: &std::path::Path, cmd: &ReviewCmd) -> Result<()> {
     let cfg = review::Config::load(host_dir)?;
     let repo = repo_of(host_dir);
-    let usage_db = std::env::var_os("DECK_USAGE_DB").map_or_else(|| PathBuf::from(deck::USAGE_DB), PathBuf::from);
+    let usage_db =
+        std::env::var_os("DECK_USAGE_DB").map_or_else(|| PathBuf::from(deck::USAGE_DB), PathBuf::from);
     let usage = usage::load(&usage_db, 7.0).ok();
-    let board = || -> Result<Vec<review::Item>> {
-        Ok(review::board(&cfg, &repo, &vdb::load()?, usage.as_ref()))
-    };
+    let board =
+        || -> Result<Vec<review::Item>> { Ok(review::board(&cfg, &repo, &vdb::load()?, usage.as_ref())) };
     match cmd {
         ReviewCmd::List => {
             let all = review::runs();
@@ -384,25 +401,52 @@ fn review_cmd(host_dir: &std::path::Path, cmd: &ReviewCmd) -> Result<()> {
                 });
             match best {
                 Some((i, k, s)) if s > 0.0 => {
-                    let need = if k == Kind::Security { &i.security } else { &i.performance };
+                    let need = if k == Kind::Security {
+                        &i.security
+                    } else {
+                        &i.performance
+                    };
                     let what = match need {
                         review::Need::Delta { from, to } => format!("the change {from} → {to}"),
                         _ => "the whole of it, a baseline".into(),
                     };
-                    println!("{} review of {}: {what} (score {s:.0})", k.label(), i.subject.name());
-                    println!("deck patches review run {} --kind {}", i.subject.name(), k.label());
+                    println!(
+                        "{} review of {}: {what} (score {s:.0})",
+                        k.label(),
+                        i.subject.name()
+                    );
+                    println!(
+                        "deck patches review run {} --kind {}",
+                        i.subject.name(),
+                        k.label()
+                    );
                 }
                 _ => println!("nothing to review"),
             }
             Ok(())
         }
-        ReviewCmd::Run { subject, kind, agent, full } => {
+        ReviewCmd::Run {
+            subject,
+            kind,
+            agent,
+            full,
+        } => {
             let items = board()?;
             let item = items
                 .iter()
                 .find(|i| i.subject.name() == *subject)
                 .with_context(|| format!("no subject {subject}; deck patches review list shows them"))?;
-            run_review(&cfg, &repo, item, *kind, agent.as_deref(), *full, false, false, &usage_db)
+            run_review(
+                &cfg,
+                &repo,
+                item,
+                *kind,
+                agent.as_deref(),
+                *full,
+                false,
+                false,
+                &usage_db,
+            )
         }
         ReviewCmd::Prepare { subject, version } => {
             let items = board()?;
@@ -416,7 +460,15 @@ fn review_cmd(host_dir: &std::path::Path, cmd: &ReviewCmd) -> Result<()> {
             };
             let dir = review::prepare(&repo, &item.subject, &v, &item.versions, &mut std::io::stderr())?;
             let unpatched = dir.with_file_name(format!("{v}.unpatched")).exists();
-            println!("{}{}", dir.display(), if unpatched { " (upstream's source: Gentoo's patches not applied)" } else { "" });
+            println!(
+                "{}{}",
+                dir.display(),
+                if unpatched {
+                    " (upstream's source: Gentoo's patches not applied)"
+                } else {
+                    ""
+                }
+            );
             Ok(())
         }
         ReviewCmd::Recheck { subject, agent } => {
@@ -425,7 +477,17 @@ fn review_cmd(host_dir: &std::path::Path, cmd: &ReviewCmd) -> Result<()> {
                 .iter()
                 .find(|i| i.subject.name() == *subject)
                 .with_context(|| format!("no subject {subject}; deck patches review list shows them"))?;
-            run_review(&cfg, &repo, item, Kind::Security, agent.as_deref(), false, false, true, &usage_db)
+            run_review(
+                &cfg,
+                &repo,
+                item,
+                Kind::Security,
+                agent.as_deref(),
+                false,
+                false,
+                true,
+                &usage_db,
+            )
         }
         ReviewCmd::Findings { subject, all } => {
             let runs = review::runs();
@@ -433,7 +495,10 @@ fn review_cmd(host_dir: &std::path::Path, cmd: &ReviewCmd) -> Result<()> {
             subjects.sort();
             subjects.dedup();
             println!("subject\trun\tindex\tkind\tseverity\tstatus\tversion\ttitle\twhere\tnote");
-            for name in subjects.iter().filter(|n| subject.as_ref().is_none_or(|s| s == *n)) {
+            for name in subjects
+                .iter()
+                .filter(|n| subject.as_ref().is_none_or(|s| s == *n))
+            {
                 for l in review::findings(&runs, name, *all) {
                     println!(
                         "{name}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
@@ -451,7 +516,12 @@ fn review_cmd(host_dir: &std::path::Path, cmd: &ReviewCmd) -> Result<()> {
             }
             Ok(())
         }
-        ReviewCmd::Decide { run, index, decision, note } => review::decide(run, *index, decision, note, ""),
+        ReviewCmd::Decide {
+            run,
+            index,
+            decision,
+            note,
+        } => review::decide(run, *index, decision, note, ""),
         ReviewCmd::Auto => {
             let today = chrono::Local::now().date_naive();
             let done_today = review::runs()
@@ -471,7 +541,17 @@ fn review_cmd(host_dir: &std::path::Path, cmd: &ReviewCmd) -> Result<()> {
                     break;
                 }
                 if i.subject.tier().is_some() && matches!(i.security, review::Need::Delta { .. }) {
-                    if let Err(e) = run_review(&cfg, &repo, &i, Kind::Security, None, false, true, false, &usage_db) {
+                    if let Err(e) = run_review(
+                        &cfg,
+                        &repo,
+                        &i,
+                        Kind::Security,
+                        None,
+                        false,
+                        true,
+                        false,
+                        &usage_db,
+                    ) {
                         eprintln!("deck-patches: {e:#}");
                         failed.push(i.subject.name());
                     }
@@ -479,7 +559,11 @@ fn review_cmd(host_dir: &std::path::Path, cmd: &ReviewCmd) -> Result<()> {
                 }
             }
             if !failed.is_empty() {
-                anyhow::bail!("{} of today's reviews failed: {}", failed.len(), failed.join(", "));
+                anyhow::bail!(
+                    "{} of today's reviews failed: {}",
+                    failed.len(),
+                    failed.join(", ")
+                );
             }
             Ok(())
         }
@@ -492,7 +576,13 @@ fn scan_cmd(host_dir: &std::path::Path, cmd: &ScanCmd) -> Result<()> {
     let mut log = std::io::stderr();
     let print = |d: &[scan::Decision]| {
         for x in d {
-            println!("{}\t{}\t{}\t{}", if x.pass { "ok" } else { "BLOCKED" }, x.label, x.cpv, x.why);
+            println!(
+                "{}\t{}\t{}\t{}",
+                if x.pass { "ok" } else { "BLOCKED" },
+                x.label,
+                x.cpv,
+                x.why
+            );
         }
     };
     match cmd {
@@ -575,7 +665,11 @@ fn run_review(
     match r.status.as_str() {
         "done" if recheck => {
             let open = review::counts_label(review::open_counts(&review::runs(), &r.subject), "none");
-            println!("{}: rechecked; open now: {open} · {}", r.subject, r.report.display());
+            println!(
+                "{}: rechecked; open now: {open} · {}",
+                r.subject,
+                r.report.display()
+            );
             Ok(())
         }
         "done" => {

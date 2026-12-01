@@ -37,9 +37,7 @@ jobs:
             ~/.cargo/git
             ${{ matrix.crate }}/target
           key: cargo-${{ matrix.crate }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.crate)) }}
-      # tools/deck has never been through rustfmt as a whole; tools/deck-mail has.
-      - if: matrix.crate == 'tools/deck-mail'
-        run: cargo fmt --check
+      - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
 
@@ -85,13 +83,17 @@ jobs:
       - run: .githooks/scan-secrets --range HEAD
 
   lint:
-    # Advisory until what is there is cleared: shellcheck has never been run over these scripts.
     runs-on: ubuntu-24.04
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: shellcheck
+        run: |
+          curl -fsSLo shellcheck.tar.xz https://github.com/koalaman/shellcheck/releases/download/v0.10.0/shellcheck-v0.10.0.linux.x86_64.tar.xz
+          echo "6c881ab0698e4e6ea235245f22832860544f17ba386442fe7e9d629f8cbedf87  shellcheck.tar.xz" | sha256sum -c
+          tar -xJf shellcheck.tar.xz
+          echo "$PWD/shellcheck-v0.10.0" >> "$GITHUB_PATH"
       - run: |
           git ls-files -z | xargs -0 grep -lIE '^#!.*\b(ba)?sh\b' -- | while read -r f; do
             head -n1 "$f" | grep -qE '^#!.*\b(ba)?sh\b' && echo "$f"

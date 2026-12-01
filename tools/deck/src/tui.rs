@@ -351,7 +351,13 @@ impl App {
         self.runs_seen = review::runs_changed();
         match review::Config::load(&self.m.host_dir) {
             Ok(cfg) => {
-                let repo = self.m.host_dir.ancestors().nth(2).unwrap_or(&self.m.host_dir).to_path_buf();
+                let repo = self
+                    .m
+                    .host_dir
+                    .ancestors()
+                    .nth(2)
+                    .unwrap_or(&self.m.host_dir)
+                    .to_path_buf();
                 self.review_items = review::board(&cfg, &repo, &self.m.pkgs, self.usage.as_ref());
                 self.review_runs = review::runs();
                 self.agent = self.agent.min(cfg.agents.len().saturating_sub(1));
@@ -386,7 +392,9 @@ impl App {
     fn selected_finding(&self) -> Option<review::Listed<'_>> {
         let subject = self.findings_of.as_ref()?;
         let i = self.finding_tab.selected()?;
-        finding_list(&self.review_runs, subject, self.finding_open_only).into_iter().nth(i)
+        finding_list(&self.review_runs, subject, self.finding_open_only)
+            .into_iter()
+            .nth(i)
     }
 
     /// The latest finished run of the selected subject: the given kind, or whichever is newer.
@@ -431,7 +439,11 @@ impl App {
         };
         self.mode = Mode::Confirm {
             lines: vec![
-                format!("Start a {} review of {name} by {}?", kind.label(), self.agent_name()),
+                format!(
+                    "Start a {} review of {name} by {}?",
+                    kind.label(),
+                    self.agent_name()
+                ),
                 String::new(),
                 format!("It reviews {what}, in the jail, in the background."),
                 "It costs tokens; the report stays private. Enter on the row opens it.".into(),
@@ -649,7 +661,10 @@ impl App {
                 Ok(()) => {
                     self.load_review();
                     self.refilter();
-                    let label = review::DECISIONS.iter().find(|d| d.0 == *decision).map_or("", |d| d.1);
+                    let label = review::DECISIONS
+                        .iter()
+                        .find(|d| d.0 == *decision)
+                        .map_or("", |d| d.1);
                     format!("decided: {label} · the next review of it is told")
                 }
                 Err(e) => format!("not saved: {e:#}"),
@@ -783,7 +798,14 @@ impl App {
                 }
             }
             Action::Recheck(subject) => {
-                match review::start(&self.m.host_dir, &subject, review::Kind::Security, &self.agent_name(), false, true) {
+                match review::start(
+                    &self.m.host_dir,
+                    &subject,
+                    review::Kind::Security,
+                    &self.agent_name(),
+                    false,
+                    true,
+                ) {
                     Ok(()) => {
                         std::thread::sleep(std::time::Duration::from_millis(500));
                         self.load_review();
@@ -980,13 +1002,21 @@ impl App {
             ("a", "next agent"),
         ];
         let body = vec![
-            Line::from("An AI agent reads the code as it runs here, in the jail with nothing but that code, and writes a report; findings only warn, nothing is blocked. Reports stay private, in ~/.local/state/deck/reviews, since a finding may be an unreported vulnerability."),
+            Line::from(
+                "An AI agent reads the code as it runs here, in the jail with nothing but that code, and writes a report; findings only warn, nothing is blocked. Reports stay private, in ~/.local/state/deck/reviews, since a finding may be an unreported vulnerability.",
+            ),
             Line::from(""),
-            Line::from("The first review of a subject is of the whole (never). After that, a newer version, installed or waiting as an update, needs a review of the change only (old → new): cheap, and first in line. ✓ means the version that matters was reviewed, with its findings: H high, M medium, L low; • unread."),
+            Line::from(
+                "The first review of a subject is of the whole (never). After that, a newer version, installed or waiting as an update, needs a review of the change only (old → new): cheap, and first in line. ✓ means the version that matters was reviewed, with its findings: H high, M medium, L low; • unread.",
+            ),
             Line::from(""),
-            Line::from("f lists a subject's findings. Every review also checks the open ones and marks what it finds fixed, as fixed (agent), with where; c asks for just that check. Decide the rest: n doesn't apply here, w won't fix, x fixed (each with a note), o open again. The next review is given every earlier finding with its decision: it won't raise what doesn't apply or won't be fixed without saying what changed, and checks the fixes. Open shows what's left to decide; the maintenance tile shows it too."),
+            Line::from(
+                "f lists a subject's findings. Every review also checks the open ones and marks what it finds fixed, as fixed (agent), with where; c asks for just that check. Decide the rest: n doesn't apply here, w won't fix, x fixed (each with a note), o open again. The next review is given every earlier finding with its decision: it won't raise what doesn't apply or won't be fixed without saying what changed, and checks the fixes. Open shows what's left to decide; the maintenance tile shows it too.",
+            ),
             Line::from(""),
-            Line::from("Score is how worthwhile it is next: for security, the tier from review.toml (1 our own code … 5); for performance, the share of CPU time and profile samples deck-usaged measured. The list is sorted by it. deck patches review auto, daily, reviews updates of watched code within the budget in review.toml."),
+            Line::from(
+                "Score is how worthwhile it is next: for security, the tier from review.toml (1 our own code … 5); for performance, the share of CPU time and profile samples deck-usaged measured. The list is sorted by it. deck patches review auto, daily, reviews updates of watched code within the budget in review.toml.",
+            ),
         ];
         let title = self.selected_item().map_or("Review".into(), |i| i.subject.name());
         (title, body, keys)
@@ -998,14 +1028,18 @@ impl App {
             View::Patches => (&mut self.patch_tab, self.patch_rows.len()),
             View::Usage => (&mut self.usage_tab, self.usage_rows.len()),
             View::Review if self.findings_of.is_some() => {
-                let n = self.findings_of.as_ref().map_or(0, |s| finding_list(&self.review_runs, s, self.finding_open_only).len());
+                let n = self.findings_of.as_ref().map_or(0, |s| {
+                    finding_list(&self.review_runs, s, self.finding_open_only).len()
+                });
                 (&mut self.finding_tab, n)
             }
             View::Review => (&mut self.review_tab, self.review_rows.len()),
         };
         self.status.clear();
         match k.code {
-            KeyCode::Char('q') if !(self.view == View::Review && self.findings_of.is_some()) => self.quit = true,
+            KeyCode::Char('q') if !(self.view == View::Review && self.findings_of.is_some()) => {
+                self.quit = true
+            }
             KeyCode::Tab => {
                 self.view = match self.view {
                     View::Packages => View::Patches,
@@ -1026,17 +1060,24 @@ impl App {
             KeyCode::Char('2') => self.view = View::Patches,
             KeyCode::Char('3') => self.view = View::Usage,
             KeyCode::Char('4') => self.view = View::Review,
-            KeyCode::Esc | KeyCode::Char('q' | 'f') if self.view == View::Review && self.findings_of.is_some() => {
+            KeyCode::Esc | KeyCode::Char('q' | 'f')
+                if self.view == View::Review && self.findings_of.is_some() =>
+            {
                 self.findings_of = None;
             }
-            KeyCode::Char(c @ ('x' | 'n' | 'w' | 'o')) if self.view == View::Review && self.findings_of.is_some() => {
+            KeyCode::Char(c @ ('x' | 'n' | 'w' | 'o'))
+                if self.view == View::Review && self.findings_of.is_some() =>
+            {
                 let decision = match c {
                     'x' => "fixed",
                     'n' => "not-applicable",
                     'w' => "wont-fix",
                     _ => "open",
                 };
-                if let Some((run, index, note)) = self.selected_finding().map(|l| (l.run.id.clone(), l.index, l.finding.note.clone())) {
+                if let Some((run, index, note)) = self
+                    .selected_finding()
+                    .map(|l| (l.run.id.clone(), l.index, l.finding.note.clone()))
+                {
                     self.mode = Mode::Input {
                         prompt: match decision {
                             "fixed" => "Fixed: how, or the commit (Enter to skip)",
@@ -1050,19 +1091,29 @@ impl App {
                 }
             }
             KeyCode::Char('c') if self.view == View::Review && self.findings_of.is_some() => {
-                let Some(subject) = self.findings_of.clone() else { return };
+                let Some(subject) = self.findings_of.clone() else {
+                    return;
+                };
                 let open = review::findings(&self.review_runs, &subject, false).len();
                 if open == 0 {
                     self.status = "nothing open to recheck".into();
                     return;
                 }
-                if self.review_runs.iter().any(|r| r.subject == subject && r.status == "running") {
-                    self.status = format!("a review of {subject} is running; it checks the open findings too");
+                if self
+                    .review_runs
+                    .iter()
+                    .any(|r| r.subject == subject && r.status == "running")
+                {
+                    self.status =
+                        format!("a review of {subject} is running; it checks the open findings too");
                     return;
                 }
                 self.mode = Mode::Confirm {
                     lines: vec![
-                        format!("Have {} recheck the {open} open findings of {subject}?", self.agent_name()),
+                        format!(
+                            "Have {} recheck the {open} open findings of {subject}?",
+                            self.agent_name()
+                        ),
                         String::new(),
                         "It reads the installed version and marks what it finds fixed, with".into(),
                         "where and how; nothing new is looked for. o reopens any you disagree with.".into(),
@@ -1074,10 +1125,19 @@ impl App {
                 self.finding_open_only = !self.finding_open_only;
                 step(&mut self.finding_tab, 0, 0);
                 self.finding_tab.select(Some(0));
-                self.status = if self.finding_open_only { "open findings only".into() } else { "open findings, then the decided ones".into() };
+                self.status = if self.finding_open_only {
+                    "open findings only".into()
+                } else {
+                    "open findings, then the decided ones".into()
+                };
             }
             KeyCode::Enter if self.view == View::Review && self.findings_of.is_some() => {
-                let Some((report, line)) = self.selected_finding().map(|l| (l.run.report.clone(), finding_line(&l))) else { return };
+                let Some((report, line)) = self
+                    .selected_finding()
+                    .map(|l| (l.run.report.clone(), finding_line(&l)))
+                else {
+                    return;
+                };
                 self.status = match review::view_at(&report, line) {
                     Ok(()) => format!("{} opened in a terminal", tilde(&report)),
                     Err(e) => format!("{e:#}"),
@@ -1091,8 +1151,12 @@ impl App {
             }
             KeyCode::Char('s') if self.view == View::Review => self.ask_review(review::Kind::Security, false),
             KeyCode::Char('S') if self.view == View::Review => self.ask_review(review::Kind::Security, true),
-            KeyCode::Char('p') if self.view == View::Review => self.ask_review(review::Kind::Performance, false),
-            KeyCode::Char('P') if self.view == View::Review => self.ask_review(review::Kind::Performance, true),
+            KeyCode::Char('p') if self.view == View::Review => {
+                self.ask_review(review::Kind::Performance, false)
+            }
+            KeyCode::Char('P') if self.view == View::Review => {
+                self.ask_review(review::Kind::Performance, true)
+            }
             KeyCode::Char('n') if self.view == View::Review => step(tab, len, isize::MIN / 2),
             KeyCode::Char('a') if self.view == View::Review => {
                 let n = self.review_cfg.as_ref().map_or(0, |c| c.agents.len());
@@ -1102,7 +1166,9 @@ impl App {
                 self.status = format!("reviews by {}", self.agent_name());
             }
             KeyCode::Enter if self.view == View::Review => {
-                let Some(name) = self.selected_item().map(|i| i.subject.name()) else { return };
+                let Some(name) = self.selected_item().map(|i| i.subject.name()) else {
+                    return;
+                };
                 let Some(r) = self.latest_run(&name, None).cloned() else {
                     self.status = format!("{name}: no report yet; s or p starts a review");
                     return;
@@ -1171,7 +1237,9 @@ impl App {
             KeyCode::Char('v') | KeyCode::Enter
                 if self.view == View::Patches
                     && (k.code == KeyCode::Char('v')
-                        || self.selected_patch().is_some_and(|r| self.m.last_event(&self.m.rows[r]).is_none())) =>
+                        || self
+                            .selected_patch()
+                            .is_some_and(|r| self.m.last_event(&self.m.rows[r]).is_none())) =>
             {
                 if let Some(r) = self.selected_patch() {
                     let row = &self.m.rows[r];
@@ -1394,7 +1462,11 @@ impl App {
             t += &format!(" · filter: {}", self.filter.label());
         }
         if what == "Review" {
-            t += &format!(" · agent: {} · usage over {} days", self.agent_name(), PERIODS[self.period]);
+            t += &format!(
+                " · agent: {} · usage over {} days",
+                self.agent_name(),
+                PERIODS[self.period]
+            );
         } else if what != "Patches" {
             t += &format!(" · {} days · sort: {}", PERIODS[self.period], self.sort.label());
         }
@@ -1601,7 +1673,8 @@ impl App {
                         lines.push(Line::from(spans));
                     }
                 }
-                _ => lines.push(Line::from("not tracked yet — Enter shows it, m records its state").dark_gray()),
+                _ => lines
+                    .push(Line::from("not tracked yet — Enter shows it, m records its state").dark_gray()),
             }
         }
         f.render_widget(
@@ -1769,7 +1842,11 @@ impl App {
             " Findings · {subject} · {} · {shown} {} · c recheck  x fixed  n n/a  w won't fix  o reopen  a {}  Esc ",
             review::counts_label(review::open_counts(&self.review_runs, subject), "none open"),
             if self.finding_open_only { "open" } else { "in all" },
-            if self.finding_open_only { "all" } else { "open only" },
+            if self.finding_open_only {
+                "all"
+            } else {
+                "open only"
+            },
         );
         let table = Table::new(
             rows,
@@ -1809,21 +1886,36 @@ impl App {
                 format!(
                     "{} review of {}{} by {}, {}",
                     l.run.kind.label(),
-                    l.run.from.as_deref().map(|f| format!("{f} → ")).unwrap_or_default(),
+                    l.run
+                        .from
+                        .as_deref()
+                        .map(|f| format!("{f} → "))
+                        .unwrap_or_default(),
                     l.run.version,
                     l.run.agent,
                     usage::when(l.run.finished.unwrap_or(l.run.started))
                 ),
             ));
-            lines.push(kv("report", format!("{}  (Enter opens it there)", tilde(&l.run.report))));
+            lines.push(kv(
+                "report",
+                format!("{}  (Enter opens it there)", tilde(&l.run.report)),
+            ));
         } else {
-            lines.push(Line::from(if !self.finding_open_only {
-                "No findings for it yet."
-            } else {
-                "Nothing open. a shows the decided ones."
-            }).dark_gray());
+            lines.push(
+                Line::from(if !self.finding_open_only {
+                    "No findings for it yet."
+                } else {
+                    "Nothing open. a shows the decided ones."
+                })
+                .dark_gray(),
+            );
         }
-        f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }).block(Block::bordered()), detail);
+        f.render_widget(
+            Paragraph::new(lines)
+                .wrap(Wrap { trim: false })
+                .block(Block::bordered()),
+            detail,
+        );
     }
 
     fn draw_review(&mut self, f: &mut Frame, body: Rect, detail: Rect) {
@@ -1845,9 +1937,7 @@ impl App {
         }
         let cell = |n: &Need, last: Option<&review::Run>| -> Cell<'static> {
             let mut label = review::need_label(n, last);
-            if matches!(n, Need::Current | Need::Delta { .. })
-                && last.is_some_and(|r| !r.seen)
-            {
+            if matches!(n, Need::Current | Need::Delta { .. }) && last.is_some_and(|r| !r.seen) {
                 label += " •";
             }
             let color = match n {
@@ -1870,7 +1960,11 @@ impl App {
                 let (perf, _) = review::latest(&self.review_runs, &name, review::Kind::Performance);
                 Row::new(vec![
                     Cell::from(format!("{:.0}", it.score())),
-                    Cell::from(name.clone()).fg(if name.starts_with("ours/") { Color::Cyan } else { Color::Reset }),
+                    Cell::from(name.clone()).fg(if name.starts_with("ours/") {
+                        Color::Cyan
+                    } else {
+                        Color::Reset
+                    }),
                     Cell::from(it.subject.tier().map_or(String::new(), |t| t.to_string())),
                     Cell::from(it.versions.installed.clone().unwrap_or_default()).dark_gray(),
                     Cell::from(it.versions.update.clone().unwrap_or_default()).yellow(),
@@ -1878,7 +1972,11 @@ impl App {
                     cell(&it.performance, perf),
                     {
                         let c = review::open_counts(&self.review_runs, &name);
-                        Cell::from(review::counts_label(c, "")).fg(if c[0] > 0 { Color::Red } else { Color::Yellow })
+                        Cell::from(review::counts_label(c, "")).fg(if c[0] > 0 {
+                            Color::Red
+                        } else {
+                            Color::Yellow
+                        })
                     },
                     Cell::from(if it.cpu_pct + it.code_pct > 0.05 {
                         format!("{:.1}%", it.cpu_pct.max(it.code_pct))
@@ -1902,7 +2000,20 @@ impl App {
                 Constraint::Length(6),
             ],
         )
-        .header(Row::new(["Score", "Subject", "Tier", "Installed", "Update", "Security", "Performance", "Open", "CPU"]).bold())
+        .header(
+            Row::new([
+                "Score",
+                "Subject",
+                "Tier",
+                "Installed",
+                "Update",
+                "Security",
+                "Performance",
+                "Open",
+                "CPU",
+            ])
+            .bold(),
+        )
         .block(Block::bordered().title(self.title("Review", self.review_rows.len(), self.review_items.len())))
         .row_highlight_style(Style::new().add_modifier(Modifier::REVERSED));
         f.render_stateful_widget(table, body, &mut self.review_tab);
@@ -1920,7 +2031,10 @@ impl App {
             if it.cpu_pct + it.code_pct > 0.0 {
                 lines.push(kv(
                     "usage",
-                    format!("{:.1}% of CPU time, {:.1}% of profile samples in its code", it.cpu_pct, it.code_pct),
+                    format!(
+                        "{:.1}% of CPU time, {:.1}% of profile samples in its code",
+                        it.cpu_pct, it.code_pct
+                    ),
                 ));
             }
             for kind in [review::Kind::Security, review::Kind::Performance] {
@@ -1934,13 +2048,16 @@ impl App {
                 let label = format!("{:<12}", kind.label());
                 let mut spans = vec![Span::styled(label, Style::new().dark_gray())];
                 if let Some(r) = running {
-                    spans.push(Span::raw(format!(
-                        "running since {} ({}{}){}",
-                        usage::when(r.started),
-                        r.from.as_deref().map(|f| format!("{f} → ")).unwrap_or_default(),
-                        r.version,
-                        format_args!(", by {}", r.agent)
-                    )).blue());
+                    spans.push(
+                        Span::raw(format!(
+                            "running since {} ({}{}){}",
+                            usage::when(r.started),
+                            r.from.as_deref().map(|f| format!("{f} → ")).unwrap_or_default(),
+                            r.version,
+                            format_args!(", by {}", r.agent)
+                        ))
+                        .blue(),
+                    );
                 } else if let Some(r) = done {
                     spans.push(Span::raw(format!(
                         "{} · {}{} by {} on {}{}",
@@ -2007,7 +2124,10 @@ fn finding_line(l: &review::Listed) -> Option<usize> {
     needles
         .iter()
         .filter(|n| n.len() > 3)
-        .find_map(|n| text.lines().position(|line| line.contains(*n) && !line.contains("\"title\"")))
+        .find_map(|n| {
+            text.lines()
+                .position(|line| line.contains(*n) && !line.contains("\"title\""))
+        })
         .map(|i| i + 1)
 }
 

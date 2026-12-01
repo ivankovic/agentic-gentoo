@@ -2,7 +2,7 @@
 # Every test in the repository: the scripts' (tests/*/) and the two Rust crates'. No root, no
 # network, nothing outside temporary directories. CARGO_TARGET_DIR is honoured.
 set -uo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 fail=0
 for d in tests/*/; do
   if [[ -x $d/run.sh || -f $d/run.sh ]]; then bash "$d/run.sh" || fail=1

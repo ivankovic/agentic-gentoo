@@ -113,6 +113,13 @@ class Deploy(unittest.TestCase):
         self.assertEqual(len(marked), 1, r.stdout)
         self.assertIn("/etc/portage/make.conf", marked[0])
 
+    def test_untracked_file_in_recovery_is_named(self):
+        self.write("hosts/t/recovery/root/extra.sh", "#!/bin/sh\n")  # there, but not git-added
+        r = self.deploy("t", "apply", answer="n\n")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Not tracked by git", r.stdout)
+        self.assertIn("recovery/root/extra.sh", r.stdout)
+
     def test_deleted_tracked_file_is_skipped(self):
         (self.repo / "hosts/t/portage/make.conf").unlink()
         r = self.deploy("t", "apply", answer="y\n")

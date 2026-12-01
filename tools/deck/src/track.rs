@@ -159,8 +159,13 @@ impl Tracking {
             if !e.note.is_empty() {
                 t["note"] = value(&e.note);
             }
-            let events = patch.entry("event").or_insert(Item::ArrayOfTables(ArrayOfTables::new()));
-            events.as_array_of_tables_mut().context("its `event` is not a list of [[patch.event]] tables")?.push(t);
+            let events = patch
+                .entry("event")
+                .or_insert(Item::ArrayOfTables(ArrayOfTables::new()));
+            events
+                .as_array_of_tables_mut()
+                .context("its `event` is not a list of [[patch.event]] tables")?
+                .push(t);
             Ok(())
         })
     }
@@ -186,7 +191,9 @@ fn edit(path: &Path, id: &str, change: impl FnOnce(&mut Table) -> Result<()>) ->
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => HEADER.to_string(),
         Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
     };
-    let mut doc: DocumentMut = text.parse().with_context(|| format!("parsing {}", path.display()))?;
+    let mut doc: DocumentMut = text
+        .parse()
+        .with_context(|| format!("parsing {}", path.display()))?;
     // A file with nothing but comments, or none yet: they stay above the first patch.
     let mut above = String::new();
     if doc.as_table().is_empty() {
@@ -201,7 +208,9 @@ fn edit(path: &Path, id: &str, change: impl FnOnce(&mut Table) -> Result<()>) ->
         .or_insert(Item::ArrayOfTables(ArrayOfTables::new()))
         .as_array_of_tables_mut()
         .with_context(|| format!("{}: `patch` is not a list of [[patch]] tables", path.display()))?;
-    let found = patches.iter().position(|p| p.get("id").and_then(Item::as_str) == Some(id));
+    let found = patches
+        .iter()
+        .position(|p| p.get("id").and_then(Item::as_str) == Some(id));
     let at = match found {
         Some(i) => i,
         None => {
@@ -214,7 +223,8 @@ fn edit(path: &Path, id: &str, change: impl FnOnce(&mut Table) -> Result<()>) ->
     change(patches.get_mut(at).unwrap()).with_context(|| format!("{}: {id}", path.display()))?;
     let text = format!("{above}{doc}");
     // What is written is what deck reads: checked before the file is replaced.
-    let tracking: Tracking = toml::from_str(&text).with_context(|| format!("{}: not written, it would not read back", path.display()))?;
+    let tracking: Tracking = toml::from_str(&text)
+        .with_context(|| format!("{}: not written, it would not read back", path.display()))?;
     let tmp = path.with_extension("toml.tmp");
     fs::write(&tmp, text).with_context(|| format!("writing {}", tmp.display()))?;
     fs::rename(&tmp, path).with_context(|| format!("writing {}", path.display()))?;
@@ -226,7 +236,12 @@ mod tests {
     use super::*;
 
     fn event(at: &str, state: State, note: &str) -> Event {
-        Event { at: at.into(), state, url: String::new(), note: note.into() }
+        Event {
+            at: at.into(),
+            state,
+            url: String::new(),
+            note: note.into(),
+        }
     }
 
     fn scratch(name: &str) -> std::path::PathBuf {
@@ -240,7 +255,12 @@ mod tests {
     fn round_trips() {
         let path = scratch("new");
         Tracking::set_upstream(&path, "a/b/0001.patch", "https://example.org/b").unwrap();
-        let t = Tracking::add_event(&path, "a/b/0001.patch", &event("2026-10-16T10:00:00+02:00", State::InReview, "x")).unwrap();
+        let t = Tracking::add_event(
+            &path,
+            "a/b/0001.patch",
+            &event("2026-10-16T10:00:00+02:00", State::InReview, "x"),
+        )
+        .unwrap();
         let text = fs::read_to_string(&path).unwrap();
         assert!(text.starts_with(HEADER), "{text}");
         assert!(text.contains("[[patch.event]]"), "{text}");
@@ -281,24 +301,48 @@ state = \"unsent\"
         let stale = Tracking::load(&path).unwrap();
         assert_eq!(stale.patches[0].events.len(), 1);
         // Meanwhile another `deck patches` adds an event, and a line is added by hand.
-        Tracking::add_event(&path, "a/b/0001.patch", &event("2026-10-18T10:00:00+02:00", State::InReview, "")).unwrap();
-        let edited = fs::read_to_string(&path).unwrap().replace("# Waiting", "# Still waiting");
+        Tracking::add_event(
+            &path,
+            "a/b/0001.patch",
+            &event("2026-10-18T10:00:00+02:00", State::InReview, ""),
+        )
+        .unwrap();
+        let edited = fs::read_to_string(&path)
+            .unwrap()
+            .replace("# Waiting", "# Still waiting");
         fs::write(&path, edited).unwrap();
         // The first one's change, from what it loaded then.
-        let t = Tracking::add_event(&path, "c/d/0002.patch", &event("2026-10-19T10:00:00+02:00", State::Sent, "a \"note\"")).unwrap();
+        let t = Tracking::add_event(
+            &path,
+            "c/d/0002.patch",
+            &event("2026-10-19T10:00:00+02:00", State::Sent, "a \"note\""),
+        )
+        .unwrap();
         let states = |i: usize| t.patches[i].events.iter().map(|e| e.state).collect::<Vec<_>>();
         assert_eq!(states(0), [State::Sent, State::InReview]);
         assert_eq!(states(1), [State::Unsent, State::Sent]);
         assert_eq!(t.patches[1].last().unwrap().note, "a \"note\"");
         let text = fs::read_to_string(&path).unwrap();
-        for kept in ["# Local patches, with a note of my own.", "# the mirror, not the forge", "reviewer = \"someone\"", "# Still waiting for their release."] {
+        for kept in [
+            "# Local patches, with a note of my own.",
+            "# the mirror, not the forge",
+            "reviewer = \"someone\"",
+            "# Still waiting for their release.",
+        ] {
             assert!(text.contains(kept), "{kept} is gone:\n{text}");
         }
         // Each event under its own patch, in the order they happened.
-        let order: Vec<usize> = ["0001.patch", "\"sent\"", "\"in-review\"", "0002.patch", "\"unsent\"", "2026-10-19"]
-            .iter()
-            .map(|x| text.find(x).unwrap())
-            .collect();
+        let order: Vec<usize> = [
+            "0001.patch",
+            "\"sent\"",
+            "\"in-review\"",
+            "0002.patch",
+            "\"unsent\"",
+            "2026-10-19",
+        ]
+        .iter()
+        .map(|x| text.find(x).unwrap())
+        .collect();
         assert!(order.is_sorted(), "{text}");
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
@@ -308,7 +352,12 @@ state = \"unsent\"
         let path = scratch("new-patch");
         fs::write(&path, BY_HAND).unwrap();
         Tracking::set_upstream(&path, "e/f/0003.patch", "https://example.org/f").unwrap();
-        let t = Tracking::add_event(&path, "e/f/0003.patch", &event("2026-10-20T10:00:00+02:00", State::Unsent, "")).unwrap();
+        let t = Tracking::add_event(
+            &path,
+            "e/f/0003.patch",
+            &event("2026-10-20T10:00:00+02:00", State::Unsent, ""),
+        )
+        .unwrap();
         assert_eq!(t.patches.len(), 3);
         assert_eq!(t.patches[2].upstream, "https://example.org/f");
         let text = fs::read_to_string(&path).unwrap();
@@ -323,7 +372,14 @@ state = \"unsent\"
     fn a_file_that_does_not_parse_is_left_as_it_is() {
         let path = scratch("broken");
         fs::write(&path, "[[patch]]\nid = \n").unwrap();
-        assert!(Tracking::add_event(&path, "a/b/0001.patch", &event("2026-10-20T10:00:00+02:00", State::Unsent, "")).is_err());
+        assert!(
+            Tracking::add_event(
+                &path,
+                "a/b/0001.patch",
+                &event("2026-10-20T10:00:00+02:00", State::Unsent, "")
+            )
+            .is_err()
+        );
         assert_eq!(fs::read_to_string(&path).unwrap(), "[[patch]]\nid = \n");
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }

@@ -139,10 +139,14 @@ pub fn verdicts() -> Vec<Verdict> {
         return out;
     };
     for cat in cats.flatten() {
-        let Ok(files) = std::fs::read_dir(cat.path()) else { continue };
+        let Ok(files) = std::fs::read_dir(cat.path()) else {
+            continue;
+        };
         for f in files.flatten() {
             if f.path().extension().is_some_and(|x| x == "json")
-                && let Some(v) = std::fs::read(f.path()).ok().and_then(|b| serde_json::from_slice::<Verdict>(&b).ok())
+                && let Some(v) = std::fs::read(f.path())
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<Verdict>(&b).ok())
             {
                 out.push(v);
             }
@@ -172,7 +176,9 @@ pub fn allow(cpv: &str, note: &str) -> Result<()> {
     v.why = format!("allowed by the owner, was {}: {}", v.status.label(), v.why);
     v.status = Status::Allowed;
     // Allowed as the ebuild is now: one that changes later is scanned again.
-    v.ebuild = review::find_ebuild(cpv).and_then(|e| ebuild_hash(&e)).unwrap_or_default();
+    v.ebuild = review::find_ebuild(cpv)
+        .and_then(|e| ebuild_hash(&e))
+        .unwrap_or_default();
     v.note = note.trim().into();
     v.when = chrono::Local::now().timestamp();
     v.save()
@@ -296,7 +302,10 @@ pub fn parse_pretend(out: &str) -> Vec<String> {
 /// How many packages emerge's output says it would merge, however the lines are laid out: what
 /// `parse_pretend` must account for.
 fn merges_mentioned(out: &str) -> usize {
-    strip_ansi(out).lines().filter(|l| l.contains("[ebuild") || l.contains("[binary")).count()
+    strip_ansi(out)
+        .lines()
+        .filter(|l| l.contains("[ebuild") || l.contains("[binary"))
+        .count()
 }
 
 /// emerge's arguments for the question: the caller's, without those that wait for an answer
@@ -319,12 +328,20 @@ pub fn pending(args: &[String]) -> Result<Vec<String>> {
         .context("running emerge --pretend")?;
     let text = String::from_utf8_lossy(&o.stdout);
     if !o.status.success() {
-        bail!("emerge --pretend failed:\n{}{}", text, String::from_utf8_lossy(&o.stderr));
+        bail!(
+            "emerge --pretend failed:\n{}{}",
+            text,
+            String::from_utf8_lossy(&o.stderr)
+        );
     }
     let list = parse_pretend(&text);
     // A list that can't be read is not an empty one: nothing would be scanned.
     if list.len() != merges_mentioned(&text) {
-        bail!("emerge --pretend listed {} packages to merge, {} could be read:\n{text}", merges_mentioned(&text), list.len());
+        bail!(
+            "emerge --pretend listed {} packages to merge, {} could be read:\n{text}",
+            merges_mentioned(&text),
+            list.len()
+        );
     }
     Ok(list)
 }
@@ -333,7 +350,11 @@ pub fn pending(args: &[String]) -> Result<Vec<String>> {
 fn unbundle_ask(a: &str) -> String {
     if a.starts_with('-') && !a.starts_with("--") && a.contains('a') {
         let rest: String = a[1..].chars().filter(|c| *c != 'a').collect();
-        if rest.is_empty() { "--verbose".into() } else { format!("-{rest}") }
+        if rest.is_empty() {
+            "--verbose".into()
+        } else {
+            format!("-{rest}")
+        }
     } else {
         a.to_string()
     }
@@ -353,7 +374,13 @@ fn parse_glsa(text: &str) -> HashSet<String> {
             let open = l[..close].rfind('(')?;
             Some(&l[open + 1..close])
         })
-        .flat_map(|inside| inside.split_whitespace().filter(|w| w.contains('/')).map(String::from).collect::<Vec<_>>())
+        .flat_map(|inside| {
+            inside
+                .split_whitespace()
+                .filter(|w| w.contains('/'))
+                .map(String::from)
+                .collect::<Vec<_>>()
+        })
         .collect()
 }
 
@@ -385,10 +412,32 @@ impl Triage {
 /// Files that run at build or install time. The ebuild and its files run as root.
 fn build_time(path: &str) -> bool {
     const NAMES: &[&str] = &[
-        "configure", "configure.ac", "configure.in", "Makefile", "Makefile.am", "Makefile.in", "GNUmakefile",
-        "CMakeLists.txt", "meson.build", "meson_options.txt", "meson.options", "build.rs", "setup.py",
-        "binding.gyp", "SConstruct", "SConscript", "Kbuild", "autogen.sh", "bootstrap", "bootstrap.sh",
-        "ltmain.sh", "config.guess", "config.sub", "install-sh", "build.zig", "BUILD.gn",
+        "configure",
+        "configure.ac",
+        "configure.in",
+        "Makefile",
+        "Makefile.am",
+        "Makefile.in",
+        "GNUmakefile",
+        "CMakeLists.txt",
+        "meson.build",
+        "meson_options.txt",
+        "meson.options",
+        "build.rs",
+        "setup.py",
+        "binding.gyp",
+        "SConstruct",
+        "SConscript",
+        "Kbuild",
+        "autogen.sh",
+        "bootstrap",
+        "bootstrap.sh",
+        "ltmain.sh",
+        "config.guess",
+        "config.sub",
+        "install-sh",
+        "build.zig",
+        "BUILD.gn",
     ];
     const EXTS: &[&str] = &["m4", "cmake", "mk", "gyp", "gypi", "gni", "eclass"];
     if path.starts_with("ebuild/") {
@@ -404,7 +453,8 @@ fn asset(path: &str) -> bool {
         "png", "jpg", "jpeg", "gif", "ico", "icns", "webp", "bmp", "tif", "tiff", "svgz", "woff", "woff2",
         "ttf", "otf", "eot", "pdf", "mo", "gmo", "qm", "wav", "ogg", "mp3", "flac", "opus", "mp4", "webm",
     ];
-    path.rsplit_once('.').is_some_and(|(_, e)| EXTS.contains(&e.to_ascii_lowercase().as_str()))
+    path.rsplit_once('.')
+        .is_some_and(|(_, e)| EXTS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
 fn code_file(path: &str) -> bool {
@@ -416,32 +466,112 @@ fn code_file(path: &str) -> bool {
 }
 
 const SECRET_PATHS: &[&str] = &[
-    "/.ssh/", "id_rsa", "id_ed25519", "id_ecdsa", ".gnupg/", ".aws/credentials", ".config/gh/", ".git-credentials",
-    ".npmrc", ".pypirc", ".cargo/credentials", ".docker/config.json", ".kube/config", ".password-store",
-    "Login Data", "logins.json", "key4.db", "cookies.sqlite", "wallet.dat", "/etc/shadow", "Local Storage/leveldb",
-    ".config/solana", ".electrum", "Exodus/", "keychain-db",
+    "/.ssh/",
+    "id_rsa",
+    "id_ed25519",
+    "id_ecdsa",
+    ".gnupg/",
+    ".aws/credentials",
+    ".config/gh/",
+    ".git-credentials",
+    ".npmrc",
+    ".pypirc",
+    ".cargo/credentials",
+    ".docker/config.json",
+    ".kube/config",
+    ".password-store",
+    "Login Data",
+    "logins.json",
+    "key4.db",
+    "cookies.sqlite",
+    "wallet.dat",
+    "/etc/shadow",
+    "Local Storage/leveldb",
+    ".config/solana",
+    ".electrum",
+    "Exodus/",
+    "keychain-db",
 ];
 const TOKENS: &[&str] = &[
-    "GITHUB_TOKEN", "GH_TOKEN", "NPM_TOKEN", "NODE_AUTH_TOKEN", "AWS_SECRET_ACCESS_KEY", "CARGO_REGISTRY_TOKEN",
-    "PYPI_TOKEN", "TWINE_PASSWORD", "GITLAB_TOKEN", "CI_JOB_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+    "NPM_TOKEN",
+    "NODE_AUTH_TOKEN",
+    "AWS_SECRET_ACCESS_KEY",
+    "CARGO_REGISTRY_TOKEN",
+    "PYPI_TOKEN",
+    "TWINE_PASSWORD",
+    "GITLAB_TOKEN",
+    "CI_JOB_TOKEN",
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
 ];
 const EXFIL: &[&str] = &[
-    "discord.com/api/webhooks", "discordapp.com/api/webhooks", "api.telegram.org/bot", "pastebin.com",
-    "paste.ee", "ngrok.io", "ngrok-free", "transfer.sh", "webhook.site", "requestbin", "pipedream.net",
-    "interact.sh", "oast.fun", "oast.pro", "burpcollaborator", "gist.githubusercontent.com",
+    "discord.com/api/webhooks",
+    "discordapp.com/api/webhooks",
+    "api.telegram.org/bot",
+    "pastebin.com",
+    "paste.ee",
+    "ngrok.io",
+    "ngrok-free",
+    "transfer.sh",
+    "webhook.site",
+    "requestbin",
+    "pipedream.net",
+    "interact.sh",
+    "oast.fun",
+    "oast.pro",
+    "burpcollaborator",
+    "gist.githubusercontent.com",
 ];
 const DECODERS: &[&str] = &[
-    "base64 -d", "base64 --decode", "b64decode", "atob(", "fromCharCode", "unhexlify", "xxd -r", "'base64')",
-    "\"base64\")", "from_base64", "decodestring",
+    "base64 -d",
+    "base64 --decode",
+    "b64decode",
+    "atob(",
+    "fromCharCode",
+    "unhexlify",
+    "xxd -r",
+    "'base64')",
+    "\"base64\")",
+    "from_base64",
+    "decodestring",
 ];
 const EXECUTORS: &[&str] = &[
-    "eval", "exec(", "exec ", "| sh", "|sh", "| bash", "|bash", "sh -c", "bash -c", "Function(", "child_process",
-    "subprocess", "os.system", "popen", "system(",
+    "eval",
+    "exec(",
+    "exec ",
+    "| sh",
+    "|sh",
+    "| bash",
+    "|bash",
+    "sh -c",
+    "bash -c",
+    "Function(",
+    "child_process",
+    "subprocess",
+    "os.system",
+    "popen",
+    "system(",
 ];
 const NET: &[&str] = &[
-    "curl ", "wget ", "/dev/tcp/", "/dev/udp/", "urllib.request", "urlopen(", "requests.get", "requests.post",
-    "reqwest::", "TcpStream", "http.client", "Invoke-WebRequest", "socket.socket", "fetch(\"http", "fetch('http",
-    "ncat ", "nc -e",
+    "curl ",
+    "wget ",
+    "/dev/tcp/",
+    "/dev/udp/",
+    "urllib.request",
+    "urlopen(",
+    "requests.get",
+    "requests.post",
+    "reqwest::",
+    "TcpStream",
+    "http.client",
+    "Invoke-WebRequest",
+    "socket.socket",
+    "fetch(\"http",
+    "fetch('http",
+    "ncat ",
+    "nc -e",
 ];
 const INSTALL_HOOKS: &[&str] = &["\"preinstall\"", "\"install\"", "\"postinstall\"", "\"prepare\""];
 
@@ -463,7 +593,10 @@ fn longest_blob(line: &str) -> usize {
 fn ip_url(line: &str) -> bool {
     for scheme in ["http://", "https://"] {
         for (i, _) in line.match_indices(scheme) {
-            let host: String = line[i + scheme.len()..].chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+            let host: String = line[i + scheme.len()..]
+                .chars()
+                .take_while(|c| c.is_ascii_digit() || *c == '.')
+                .collect();
             let parts: Vec<u8> = host.split('.').filter_map(|p| p.parse().ok()).collect();
             if parts.len() == 4 && host.split('.').count() == 4 {
                 let private = matches!(parts[0], 0 | 10 | 127)
@@ -499,7 +632,11 @@ fn check_lines<'a>(path: &str, lines: impl Iterator<Item = &'a str>, out: &mut V
     let mut push = |rule: &'static str, excerpt: String| {
         // A few of each rule per file: enough to look at, not a flood from one file.
         if out.iter().filter(|s| s.rule == rule && s.file == path).count() < 3 {
-            out.push(Signal { rule, file: path.into(), excerpt });
+            out.push(Signal {
+                rule,
+                file: path.into(),
+                excerpt,
+            });
         }
     };
     for line in lines {
@@ -518,14 +655,21 @@ fn check_lines<'a>(path: &str, lines: impl Iterator<Item = &'a str>, out: &mut V
             push("decode-and-run", excerpt(line, d));
         }
         if (line.contains("curl") || line.contains("wget"))
-            && ["| sh", "|sh", "| bash", "|bash"].iter().any(|p| line.contains(p))
+            && ["| sh", "|sh", "| bash", "|bash"]
+                .iter()
+                .any(|p| line.contains(p))
         {
-            push("download-and-run", excerpt(line, if line.contains("curl") { "curl" } else { "wget" }));
+            push(
+                "download-and-run",
+                excerpt(line, if line.contains("curl") { "curl" } else { "wget" }),
+            );
         }
         if build && let Some(n) = NET.iter().find(|n| line.contains(*n)) {
             push("network-at-build", excerpt(line, n));
         }
-        if name == "package.json" && let Some(h) = INSTALL_HOOKS.iter().find(|h| line.contains(*h)) {
+        if name == "package.json"
+            && let Some(h) = INSTALL_HOOKS.iter().find(|h| line.contains(*h))
+        {
             push("install-script", excerpt(line, h));
         }
         if ip_url(line) {
@@ -538,7 +682,13 @@ fn check_lines<'a>(path: &str, lines: impl Iterator<Item = &'a str>, out: &mut V
                 .max_by_key(|w| w.len())
                 .unwrap_or("");
             let start: String = at.chars().take(60).collect();
-            push("encoded-blob", format!("{}{start}… ({blob} characters)", excerpt(line, at).split(&start).next().unwrap_or("")));
+            push(
+                "encoded-blob",
+                format!(
+                    "{}{start}… ({blob} characters)",
+                    excerpt(line, at).split(&start).next().unwrap_or("")
+                ),
+            );
         }
         if line.len() > 5000 && code_file(path) {
             push("very-long-line", format!("a line of {} characters", line.len()));
@@ -558,7 +708,12 @@ pub fn triage_diff(diff: &str) -> Triage {
     // Lines of the old and the new file the current hunk still holds, from its `@@` line: inside
     // a hunk every line is the file's content, whatever it looks like once it has its sign.
     let (mut old_left, mut new_left) = (0usize, 0usize);
-    let finish = |file: &Option<(String, usize)>, end: usize, added: &mut Vec<&str>, plus: usize, minus: usize, t: &mut Triage| {
+    let finish = |file: &Option<(String, usize)>,
+                  end: usize,
+                  added: &mut Vec<&str>,
+                  plus: usize,
+                  minus: usize,
+                  t: &mut Triage| {
         if let Some((path, start)) = file {
             check_lines(path, added.drain(..), &mut t.signals);
             if build_time(path) && meaningful(path, &diff[*start..end]) {
@@ -611,10 +766,17 @@ pub fn triage_diff(diff: &str) -> Triage {
             file = None;
             after_minus_header = false;
             if let Some(rest) = l.strip_prefix("Binary files ") {
-                let new = rest.rsplit_once(" and ").map_or(rest, |x| x.1).trim_end_matches(" differ");
+                let new = rest
+                    .rsplit_once(" and ")
+                    .map_or(rest, |x| x.1)
+                    .trim_end_matches(" differ");
                 let path = strip(new);
                 if !asset(&path) {
-                    t.signals.push(Signal { rule: "binary-file", file: path.clone(), excerpt: "a binary file, added or changed".into() });
+                    t.signals.push(Signal {
+                        rule: "binary-file",
+                        file: path.clone(),
+                        excerpt: "a binary file, added or changed".into(),
+                    });
                 }
                 if build_time(&path) {
                     t.build_files.push((path, 0, 0));
@@ -690,7 +852,11 @@ pub fn triage_tree(root: &Path) -> Triage {
             let Ok(bytes) = std::fs::read(&p) else { continue };
             if bytes[..bytes.len().min(8192)].contains(&0) {
                 if !asset(&rel) {
-                    t.signals.push(Signal { rule: "binary-file", file: rel.clone(), excerpt: "a binary file".into() });
+                    t.signals.push(Signal {
+                        rule: "binary-file",
+                        file: rel.clone(),
+                        excerpt: "a binary file".into(),
+                    });
                 }
             } else {
                 let text = String::from_utf8_lossy(&bytes);
@@ -741,13 +907,22 @@ fn copy_tree(from: &Path, to: &Path) -> Result<()> {
 /// `windows-sys-0.59.0` → `windows-sys`: vendored crates under their names alone, so that a
 /// crate's update shows as its change instead of one directory gone and another new.
 fn crate_name(dir: &str) -> Option<&str> {
-    dir.match_indices('-').map(|(i, _)| i).find(|&i| {
-        let v = &dir[i + 1..];
-        let mut parts = v.splitn(3, '.');
-        let num = |p: Option<&str>| p.is_some_and(|p| !p.is_empty() && p.bytes().take_while(u8::is_ascii_digit).count() > 0);
-        num(parts.next()) && num(parts.next()) && num(parts.next())
-            && v.split('.').next().is_some_and(|p| p.bytes().all(|b| b.is_ascii_digit()))
-    }).map(|i| &dir[..i])
+    dir.match_indices('-')
+        .map(|(i, _)| i)
+        .find(|&i| {
+            let v = &dir[i + 1..];
+            let mut parts = v.splitn(3, '.');
+            let num = |p: Option<&str>| {
+                p.is_some_and(|p| !p.is_empty() && p.bytes().take_while(u8::is_ascii_digit).count() > 0)
+            };
+            num(parts.next())
+                && num(parts.next())
+                && num(parts.next())
+                && v.split('.')
+                    .next()
+                    .is_some_and(|p| p.bytes().all(|b| b.is_ascii_digit()))
+        })
+        .map(|i| &dir[..i])
 }
 
 /// `xz-5.8.4` → `xz`, `node-v24.1.0` → `node`: a source directory without its version, so that
@@ -792,7 +967,13 @@ fn rename_unversioned(dir: &Path, name: fn(&str) -> Option<&str>) {
 /// (the ebuild, as `<pn>.ebuild`, and its files) and, unless PREBUILT, `work/` (Portage's work
 /// directory after prepare: the source, Gentoo's patches applied, vendored dependencies).
 /// Returns it and whether the patches are in.
-fn prepare(p: &Pending, version: &str, ebuild: &Path, prebuilt: bool, log: &mut dyn Write) -> Result<(PathBuf, bool)> {
+fn prepare(
+    p: &Pending,
+    version: &str,
+    ebuild: &Path,
+    prebuilt: bool,
+    log: &mut dyn Write,
+) -> Result<(PathBuf, bool)> {
     let base = cache_dir().join(slug(&p.cp));
     let dir = base.join(version);
     let unpatched = base.join(format!("{version}.unpatched"));
@@ -811,7 +992,9 @@ fn prepare(p: &Pending, version: &str, ebuild: &Path, prebuilt: bool, log: &mut 
     }
     let mut patched = true;
     if !prebuilt {
-        let work = review::cache_dir().join("portage").join(format!("scan-{}-{version}", slug(&p.cp)));
+        let work = review::cache_dir()
+            .join("portage")
+            .join(format!("scan-{}-{version}", slug(&p.cp)));
         patched = review::portage_unpack(&p.cp, version, ebuild, &work, log)?;
         let src = review::checked_dir(&work, &review::portage_workdir(&p.cp, version))?;
         std::fs::rename(&src, tmp.join("work")).with_context(|| format!("moving {}", src.display()))?;
@@ -834,10 +1017,18 @@ fn prune(cp: &str, keep: &[&str]) {
     for e in rd.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
         let version = name.split("..").next().unwrap_or(&name);
-        let version = version.strip_suffix(".unpatched").or(version.strip_suffix(".diff")).unwrap_or(version);
-        let wanted = keep.contains(&version) && (!name.contains("..") || keep.iter().any(|k| name.ends_with(&format!("..{k}.diff"))));
+        let version = version
+            .strip_suffix(".unpatched")
+            .or(version.strip_suffix(".diff"))
+            .unwrap_or(version);
+        let wanted = keep.contains(&version)
+            && (!name.contains("..") || keep.iter().any(|k| name.ends_with(&format!("..{k}.diff"))));
         if !wanted {
-            if e.path().is_dir() { remove_tree(&e.path()) } else { let _ = std::fs::remove_file(e.path()); }
+            if e.path().is_dir() {
+                remove_tree(&e.path())
+            } else {
+                let _ = std::fs::remove_file(e.path());
+            }
         }
     }
 }
@@ -857,7 +1048,11 @@ fn diff(base: &Path, from: &str, to: &str) -> Result<PathBuf> {
         remove_tree(&tmp);
         std::fs::create_dir(&tmp)?;
         for v in [from, to] {
-            let st = Command::new("cp").args(["-al", "--"]).arg(base.join(v)).arg(tmp.join(v)).status()?;
+            let st = Command::new("cp")
+                .args(["-al", "--"])
+                .arg(base.join(v))
+                .arg(tmp.join(v))
+                .status()?;
             if !st.success() {
                 remove_tree(&tmp);
                 bail!("diff failed: hard-linking {v} for the diff");
@@ -885,9 +1080,17 @@ fn diff(base: &Path, from: &str, to: &str) -> Result<PathBuf> {
     let mut text = o.stdout;
     for l in &lonely {
         let rel = l.rel.display();
-        let (sign, hunk) = if l.side == to { ('+', "-0,0 +1") } else { ('-', "-1 +0,0") };
+        let (sign, hunk) = if l.side == to {
+            ('+', "-0,0 +1")
+        } else {
+            ('-', "-1 +0,0")
+        };
         writeln!(text, "diff -ruN --no-dereference -x .git {from}/{rel} {to}/{rel}")?;
-        writeln!(text, "--- {from}/{rel}\n+++ {to}/{rel}\n@@ {hunk} @@\n{sign}symbolic link to {}", l.target.display())?;
+        writeln!(
+            text,
+            "--- {from}/{rel}\n+++ {to}/{rel}\n@@ {hunk} @@\n{sign}symbolic link to {}",
+            l.target.display()
+        )?;
     }
     std::fs::write(&out, &text)?;
     Ok(out)
@@ -905,7 +1108,9 @@ fn one_sided_symlinks(root: &Path, other: &Path, side: &str) -> Result<Vec<Lonel
     let mut found = vec![];
     let mut stack = vec![PathBuf::new()];
     while let Some(rel) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(root.join(&rel)) else { continue };
+        let Ok(rd) = std::fs::read_dir(root.join(&rel)) else {
+            continue;
+        };
         for e in rd.flatten() {
             if e.file_name() == ".git" {
                 continue;
@@ -914,7 +1119,11 @@ fn one_sided_symlinks(root: &Path, other: &Path, side: &str) -> Result<Vec<Lonel
             let ft = e.file_type()?;
             if ft.is_symlink() {
                 if other.join(&r).symlink_metadata().is_err() {
-                    found.push(Lonely { side: side.to_string(), target: std::fs::read_link(e.path())?, rel: r });
+                    found.push(Lonely {
+                        side: side.to_string(),
+                        target: std::fs::read_link(e.path())?,
+                        rel: r,
+                    });
                 }
             } else if ft.is_dir() {
                 stack.push(r);
@@ -929,7 +1138,11 @@ fn one_sided_symlinks(root: &Path, other: &Path, side: &str) -> Result<Vec<Lonel
 /// What the agent is given beside the trees: `<version>.scan.md`.
 fn packet(p: &Pending, from: Option<&str>, t: &Triage) -> String {
     const MAX_DIFF: usize = 256 * 1024;
-    let mut s = format!("# Scan of {}{}\n\n", p.cpv, from.map(|f| format!(", from {f}")).unwrap_or_default());
+    let mut s = format!(
+        "# Scan of {}{}\n\n",
+        p.cpv,
+        from.map(|f| format!(", from {f}")).unwrap_or_default()
+    );
     s += "## Signals from the automatic scan\n\n";
     if t.signals.is_empty() {
         s += "None.\n";
@@ -1019,7 +1232,10 @@ fn is_prebuilt(cfg: &ScanConfig, cp: &str) -> bool {
 }
 
 fn is_live(version: &str) -> bool {
-    version.split('-').next().is_some_and(|v| v.starts_with("9999") || v.ends_with(".9999"))
+    version
+        .split('-')
+        .next()
+        .is_some_and(|v| v.starts_with("9999") || v.ends_with(".9999"))
 }
 
 /// What a verdict is of, beside the version: a SHA-256 over the ebuild and its `files/`, which
@@ -1037,12 +1253,21 @@ fn ebuild_hash(ebuild: &Path) -> Option<String> {
         }
     }
     let keywords = |l: &[u8]| {
-        std::str::from_utf8(l).ok().and_then(|l| l.trim().strip_prefix("KEYWORDS=\"")?.strip_suffix('"')).is_some_and(|k| {
-            k.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b' ' | b'~' | b'-' | b'_' | b'*'))
-        })
+        std::str::from_utf8(l)
+            .ok()
+            .and_then(|l| l.trim().strip_prefix("KEYWORDS=\"")?.strip_suffix('"'))
+            .is_some_and(|k| {
+                k.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b' ' | b'~' | b'-' | b'_' | b'*'))
+            })
     };
     let text = std::fs::read(ebuild).ok()?;
-    let mut data: Vec<u8> = text.split_inclusive(|b| *b == b'\n').filter(|l| !keywords(l)).flatten().copied().collect();
+    let mut data: Vec<u8> = text
+        .split_inclusive(|b| *b == b'\n')
+        .filter(|l| !keywords(l))
+        .flatten()
+        .copied()
+        .collect();
     let dir = ebuild.with_file_name("files");
     let mut rest = vec![];
     files(&dir, &mut rest);
@@ -1050,16 +1275,31 @@ fn ebuild_hash(ebuild: &Path) -> Option<String> {
     for f in rest {
         let bytes = std::fs::read(&f).ok()?;
         // Each file under its name and length, so that no two sets of files read the same.
-        data.extend(format!("\n{}\0{}\n", f.strip_prefix(&dir).unwrap_or(&f).display(), bytes.len()).bytes());
+        data.extend(
+            format!(
+                "\n{}\0{}\n",
+                f.strip_prefix(&dir).unwrap_or(&f).display(),
+                bytes.len()
+            )
+            .bytes(),
+        );
         data.extend(bytes);
     }
-    let mut child = Command::new("sha256sum").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let mut child = Command::new("sha256sum")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
     let mut stdin = child.stdin.take()?;
     // Written from a thread: sha256sum reads as it is fed, and prints only at the end.
     let writer = std::thread::spawn(move || stdin.write_all(&data));
     let o = child.wait_with_output().ok()?;
     writer.join().ok()?.ok()?;
-    let hash = String::from_utf8_lossy(&o.stdout).split_whitespace().next()?.to_string();
+    let hash = String::from_utf8_lossy(&o.stdout)
+        .split_whitespace()
+        .next()?
+        .to_string();
     (o.status.success() && hash.len() == 64).then_some(hash)
 }
 
@@ -1100,22 +1340,39 @@ fn scan_into(cfg: &Config, agent: &Agent, p: &Pending, v: &mut Verdict, log: &mu
         return Ok(());
     }
     if is_live(&p.version) {
-        bail!("a live ebuild: it builds whatever upstream's branch holds; add it to [scan] trusted if it is ours, or allow it");
+        bail!(
+            "a live ebuild: it builds whatever upstream's branch holds; add it to [scan] trusted if it is ours, or allow it"
+        );
     }
     let ebuild = p.ebuild.as_ref().context("its ebuild is not in the repository")?;
     let prebuilt = is_prebuilt(&cfg.scan, &p.cp);
-    writeln!(log, "deck-patches: scanning {}{}", p.cpv, p.old.as_deref().map(|o| format!(" (from {o})")).unwrap_or_default())?;
+    writeln!(
+        log,
+        "deck-patches: scanning {}{}",
+        p.cpv,
+        p.old
+            .as_deref()
+            .map(|o| format!(" (from {o})"))
+            .unwrap_or_default()
+    )?;
     let (new, patched) = prepare(p, &p.version, ebuild, prebuilt, log)?;
     v.unpatched = !patched;
     let base = new.parent().unwrap().to_path_buf();
     // The installed version's ebuild may be gone from the repository: then the new version is
     // read whole.
-    let old_ebuild = p.old.as_deref().and_then(|o| review::find_ebuild(&format!("{}-{o}", p.cp)));
+    let old_ebuild = p
+        .old
+        .as_deref()
+        .and_then(|o| review::find_ebuild(&format!("{}-{o}", p.cp)));
     let from = match (p.old.as_deref(), old_ebuild) {
         (Some(o), Some(e)) => match prepare(p, o, &e, prebuilt, log) {
             Ok(_) => Some(o.to_string()),
             Err(err) => {
-                writeln!(log, "deck-patches: {}-{o} could not be prepared ({err:#}); reading {} whole", p.cp, p.version)?;
+                writeln!(
+                    log,
+                    "deck-patches: {}-{o} could not be prepared ({err:#}); reading {} whole",
+                    p.cp, p.version
+                )?;
                 None
             }
         },
@@ -1123,12 +1380,17 @@ fn scan_into(cfg: &Config, agent: &Agent, p: &Pending, v: &mut Verdict, log: &mu
     };
     v.from = from.clone();
     let t = match &from {
-        Some(o) => triage_diff(&String::from_utf8_lossy(&std::fs::read(diff(&base, o, &p.version)?)?)),
+        Some(o) => triage_diff(&String::from_utf8_lossy(&std::fs::read(diff(
+            &base, o, &p.version,
+        )?)?)),
         None => triage_tree(&new),
     };
     v.signals = t.signals.len();
     v.build_files = t.build_files.len();
-    let keep: Vec<&str> = [Some(p.version.as_str()), from.as_deref()].into_iter().flatten().collect();
+    let keep: Vec<&str> = [Some(p.version.as_str()), from.as_deref()]
+        .into_iter()
+        .flatten()
+        .collect();
     if t.is_empty() {
         v.status = if prebuilt { Status::Prebuilt } else { Status::Clean };
         v.why = "nothing to look at: no signals, no build or install files changed".into();
@@ -1155,14 +1417,20 @@ fn scan_into(cfg: &Config, agent: &Agent, p: &Pending, v: &mut Verdict, log: &mu
     review::run_agent(agent, &base, &prompt(p, from.as_deref(), &packet_name), out, err)
         .with_context(|| format!("its errors are in {}", report.with_extension("log").display()))?;
     let text = std::fs::read_to_string(&report)?;
-    let (findings, flagged) = judge(&text).with_context(|| format!("the agent's report is {}", report.display()))?;
+    let (findings, flagged) =
+        judge(&text).with_context(|| format!("the agent's report is {}", report.display()))?;
     v.findings = findings;
     if let Some(why) = flagged {
         v.status = Status::Flagged;
         v.why = why;
     } else {
         v.status = if prebuilt { Status::Prebuilt } else { Status::Clean };
-        v.why = format!("{} read {} signals and {} build files: nothing deliberate", agent.name, t.signals.len(), t.build_files.len());
+        v.why = format!(
+            "{} read {} signals and {} build files: nothing deliberate",
+            agent.name,
+            t.signals.len(),
+            t.build_files.len()
+        );
         prune(&p.cp, &keep);
     }
     Ok(())
@@ -1178,11 +1446,19 @@ fn judge(report: &str) -> Result<(Vec<review::Finding>, Option<String>)> {
     }
     let findings = review::parse_findings(report)?;
     if let Some(f) = findings.iter().find(|f| !f.severity_known() || f.is_fix()) {
-        bail!("a finding has the severity \"{}\", none of high, medium, low: {}", f.severity, f.title);
+        bail!(
+            "a finding has the severity \"{}\", none of high, medium, low: {}",
+            f.severity,
+            f.title
+        );
     }
     let serious: Vec<&review::Finding> = findings.iter().filter(|f| f.rank() <= 1).collect();
     let why = serious.first().map(|f| {
-        let more = if serious.len() > 1 { format!(" and {} more", serious.len() - 1) } else { String::new() };
+        let more = if serious.len() > 1 {
+            format!(" and {} more", serious.len() - 1)
+        } else {
+            String::new()
+        };
         format!("{} ({}, {}){more}", f.title, f.severity, f.place)
     });
     Ok((findings, why))
@@ -1211,7 +1487,13 @@ pub struct Decision {
 }
 
 /// Scans what has no verdict yet (or RESCAN all) and decides for each package.
-pub fn gate(cfg: &Config, agent: &Agent, pending: &[Pending], rescan: bool, log: &mut dyn Write) -> Vec<Decision> {
+pub fn gate(
+    cfg: &Config,
+    agent: &Agent,
+    pending: &[Pending],
+    rescan: bool,
+    log: &mut dyn Write,
+) -> Vec<Decision> {
     // One scan at a time (the daily one and an emerge's): they would prepare the same trees.
     let _lock = lock(log);
     let glsa = glsa_affected();
@@ -1219,7 +1501,9 @@ pub fn gate(cfg: &Config, agent: &Agent, pending: &[Pending], rescan: bool, log:
         .iter()
         .map(|p| {
             let hash = p.ebuild.as_deref().and_then(ebuild_hash).unwrap_or_default();
-            decide(cfg, p, &glsa, rescan, Verdict::load(&p.cpv), &hash, &mut |p| scan(cfg, agent, p, log))
+            decide(cfg, p, &glsa, rescan, Verdict::load(&p.cpv), &hash, &mut |p| {
+                scan(cfg, agent, p, log)
+            })
         })
         .collect()
 }
@@ -1239,7 +1523,12 @@ fn decide(
     if p.unresolved {
         // Nothing to scan and no package name for a security fix: only the owner lets it through.
         return match known {
-            Some(v) if allowed => Decision { cpv: p.cpv.clone(), pass: true, label: v.status.label().into(), why: v.why },
+            Some(v) if allowed => Decision {
+                cpv: p.cpv.clone(),
+                pass: true,
+                label: v.status.label().into(),
+                why: v.why,
+            },
             _ => Decision {
                 cpv: p.cpv.clone(),
                 pass: false,
@@ -1253,9 +1542,16 @@ fn decide(
     // rebuild, nothing new". Ours pass as trusted, another only when the owner allowed it.
     // Nor is a version whose verdict was made of another ebuild or other files beside it (they
     // are not kept with the installed package, so only a verdict tells).
-    let moved = known.as_ref().is_some_and(|v| !v.ebuild.is_empty() && v.ebuild != ebuild);
+    let moved = known
+        .as_ref()
+        .is_some_and(|v| !v.ebuild.is_empty() && v.ebuild != ebuild);
     if p.installed && !is_live(&p.version) && !moved {
-        return Decision { cpv: p.cpv.clone(), pass: true, label: "installed".into(), why: "this version is installed: a rebuild".into() };
+        return Decision {
+            cpv: p.cpv.clone(),
+            pass: true,
+            label: "installed".into(),
+            why: "this version is installed: a rebuild".into(),
+        };
     }
     // A verdict holds for the ebuild it was made of (one allowed before that was recorded: for
     // any), and "trusted" only while review.toml says so.
@@ -1272,7 +1568,12 @@ fn decide(
         Status::Failed if security_fix => (true, "failed, but a security fix".to_string()),
         s => (s.passes(), s.label().to_string()),
     };
-    Decision { cpv: p.cpv.clone(), pass, label, why: v.why }
+    Decision {
+        cpv: p.cpv.clone(),
+        pass,
+        label,
+        why: v.why,
+    }
 }
 
 #[cfg(test)]
@@ -1317,9 +1618,15 @@ diff -ruN --no-dereference -x .git 1.0/ebuild/x.ebuild 1.1/ebuild/x.ebuild
         std::os::unix::fs::symlink("/etc/passwd", base.join("1.0/t/gone.test")).unwrap();
         let text = std::fs::read_to_string(diff(&base, "1.0", "1.1").unwrap()).unwrap();
         assert!(text.contains("+b\n"), "{text}");
-        assert!(text.contains("+++ 1.1/t/new.test\n@@ -0,0 +1 @@\n+symbolic link to a.test\n"), "{text}");
+        assert!(
+            text.contains("+++ 1.1/t/new.test\n@@ -0,0 +1 @@\n+symbolic link to a.test\n"),
+            "{text}"
+        );
         assert!(text.contains("-symbolic link to /etc/passwd\n"), "{text}");
-        assert!(base.join("1.1/t/new.test").symlink_metadata().is_ok(), "the tree itself kept its symlink");
+        assert!(
+            base.join("1.1/t/new.test").symlink_metadata().is_ok(),
+            "the tree itself kept its symlink"
+        );
         assert!(!base.join(".diff-tmp").exists());
         std::fs::remove_dir_all(&base).unwrap();
     }
@@ -1350,9 +1657,21 @@ diff -ruN --no-dereference -x .git 1.0/ebuild/x.ebuild 1.1/ebuild/x.ebuild
         ];
         check_lines("lib/x.py", lines.into_iter(), &mut s);
         let rules: Vec<&str> = s.iter().map(|x| x.rule).collect();
-        assert_eq!(rules, ["decode-and-run", "download-and-run", "ip-address-url", "encoded-blob"]);
+        assert_eq!(
+            rules,
+            [
+                "decode-and-run",
+                "download-and-run",
+                "ip-address-url",
+                "encoded-blob"
+            ]
+        );
         let mut s = vec![];
-        check_lines("package.json", ["  \"postinstall\": \"node setup.js\","].into_iter(), &mut s);
+        check_lines(
+            "package.json",
+            ["  \"postinstall\": \"node setup.js\","].into_iter(),
+            &mut s,
+        );
         assert_eq!(s[0].rule, "install-script");
         let mut s = vec![];
         check_lines("configure", ["wget https://example.org/x"].into_iter(), &mut s);
@@ -1365,7 +1684,10 @@ diff -ruN --no-dereference -x .git 1.0/ebuild/x.ebuild 1.1/ebuild/x.ebuild
                    [ebuild  N    ] dev-libs/foo-1.2:0/1::gentoo\n\
                    [blocks B     ] dev-libs/bar\n\
                    [uninstall    ] dev-libs/baz-1\n";
-        assert_eq!(parse_pretend(out), ["app-misc/ca-certificates-20260816.3.131.1-1", "dev-libs/foo-1.2"]);
+        assert_eq!(
+            parse_pretend(out),
+            ["app-misc/ca-certificates-20260816.3.131.1-1", "dev-libs/foo-1.2"]
+        );
         assert_eq!(unbundle_ask("-avuDN"), "-vuDN");
         assert_eq!(unbundle_ask("-a"), "--verbose");
         assert_eq!(unbundle_ask("--update"), "--update");
@@ -1378,7 +1700,10 @@ diff -ruN --no-dereference -x .git 1.0/ebuild/x.ebuild 1.1/ebuild/x.ebuild
                    [nomerge       ] sys-apps/qux-1\n\
                    \x20[ebuild   R   ]  dev-libs/baz-3\r\n\
                    \n\x1b\n[ebuild\n";
-        assert_eq!(parse_pretend(out), ["dev-libs/foo-1.2", "app-misc/bar-2-r1-3", "dev-libs/baz-3"]);
+        assert_eq!(
+            parse_pretend(out),
+            ["dev-libs/foo-1.2", "app-misc/bar-2-r1-3", "dev-libs/baz-3"]
+        );
         // The line cut short is counted, so the list is known to be incomplete.
         assert_eq!(merges_mentioned(out), 4);
         assert_eq!(merges_mentioned("Calculating dependencies... done!\n"), 0);
@@ -1388,7 +1713,18 @@ diff -ruN --no-dereference -x .git 1.0/ebuild/x.ebuild 1.1/ebuild/x.ebuild
     #[test]
     fn the_gates_options_come_last() {
         let args = ["-av", "--color=y", "--ask", "--columns", "@world"].map(String::from);
-        assert_eq!(pretend_args(&args), ["-v", "--color=y", "@world", "--pretend", "--quiet", "--color=n", "--nospinner"]);
+        assert_eq!(
+            pretend_args(&args),
+            [
+                "-v",
+                "--color=y",
+                "@world",
+                "--pretend",
+                "--quiet",
+                "--color=n",
+                "--nospinner"
+            ]
+        );
     }
 
     #[test]
@@ -1399,7 +1735,11 @@ diff -ruN --no-dereference -x .git 1.0/ebuild/x.ebuild 1.1/ebuild/x.ebuild
                     no parentheses\n)(\n";
         let got = parse_glsa(text);
         assert_eq!(got.len(), 3, "{got:?}");
-        assert!(got.contains("app-misc/ca-certificates") && got.contains("dev-libs/a") && got.contains("dev-libs/b"));
+        assert!(
+            got.contains("app-misc/ca-certificates")
+                && got.contains("dev-libs/a")
+                && got.contains("dev-libs/b")
+        );
     }
 
     #[test]
@@ -1449,7 +1789,10 @@ diff -ruN --no-dereference -x .git 1.0/work/x/README 1.1/work/x/README
     fn a_report_is_judged_by_its_findings() {
         let (f, why) = judge(&report("[]")).unwrap();
         assert!(f.is_empty() && why.is_none());
-        let (f, why) = judge(&report(r#"[{"severity": "low", "title": "odd", "where": "a:1"}]"#)).unwrap();
+        let (f, why) = judge(&report(
+            r#"[{"severity": "low", "title": "odd", "where": "a:1"}]"#,
+        ))
+        .unwrap();
         assert!(f.len() == 1 && why.is_none());
         let (_, why) = judge(&report(r#"[{"severity": "low", "title": "odd"}, {"severity": "Medium", "title": "reads keys", "where": "b:2"}]"#)).unwrap();
         assert_eq!(why.as_deref(), Some("reads keys (Medium, b:2)"));
@@ -1465,14 +1808,24 @@ diff -ruN --no-dereference -x .git 1.0/work/x/README 1.1/work/x/README
     #[test]
     fn a_finding_with_an_unknown_severity_fails_the_scan() {
         for severity in ["", "info", "none", "fix"] {
-            let r = report(&format!(r#"[{{"severity": "{severity}", "title": "t", "where": "a:1"}}]"#));
+            let r = report(&format!(
+                r#"[{{"severity": "{severity}", "title": "t", "where": "a:1"}}]"#
+            ));
             assert!(judge(&r).is_err(), "{severity}");
         }
         assert!(judge(&report(r#"[{"title": "no severity at all"}]"#)).is_err());
     }
 
     fn pending_of(cpv: &str, cp: &str, installed: bool) -> Pending {
-        Pending { cpv: cpv.into(), cp: cp.into(), version: cpv[cp.len() + 1..].into(), old: None, ebuild: None, installed, unresolved: false }
+        Pending {
+            cpv: cpv.into(),
+            cp: cp.into(),
+            version: cpv[cp.len() + 1..].into(),
+            old: None,
+            ebuild: None,
+            installed,
+            unresolved: false,
+        }
     }
 
     fn verdict(cpv: &str, status: Status, ebuild: &str) -> Verdict {
@@ -1494,7 +1847,13 @@ diff -ruN --no-dereference -x .git 1.0/work/x/README 1.1/work/x/README
     }
 
     /// `decide` with a scan that only counts its calls and returns a verdict of STATUS.
-    fn decided(cfg: &Config, p: &Pending, known: Option<Verdict>, ebuild: &str, scans_as: Status) -> (Decision, usize) {
+    fn decided(
+        cfg: &Config,
+        p: &Pending,
+        known: Option<Verdict>,
+        ebuild: &str,
+        scans_as: Status,
+    ) -> (Decision, usize) {
         let mut scans = 0;
         let d = decide(cfg, p, &HashSet::new(), false, known, ebuild, &mut |p| {
             scans += 1;
@@ -1509,12 +1868,31 @@ diff -ruN --no-dereference -x .git 1.0/work/x/README 1.1/work/x/README
         let mut p = pending_of("sys-apps/sed-4.9-1", "sys-apps/sed", false);
         (p.cp, p.version, p.unresolved) = (String::new(), String::new(), true);
         let (d, scans) = decided(&cfg, &p, None, "", Status::Clean);
-        assert!(!d.pass && d.label == "failed" && scans == 0, "{}: {}", d.label, d.why);
+        assert!(
+            !d.pass && d.label == "failed" && scans == 0,
+            "{}: {}",
+            d.label,
+            d.why
+        );
         // Not even as a security fix: there is no package name to look up.
-        let d = decide(&cfg, &p, &HashSet::from([String::new()]), false, None, "", &mut |p| verdict(&p.cpv, Status::Clean, ""));
+        let d = decide(
+            &cfg,
+            &p,
+            &HashSet::from([String::new()]),
+            false,
+            None,
+            "",
+            &mut |p| verdict(&p.cpv, Status::Clean, ""),
+        );
         assert!(!d.pass);
         // The owner can still allow it.
-        let (d, _) = decided(&cfg, &p, Some(verdict(&p.cpv, Status::Allowed, "")), "", Status::Clean);
+        let (d, _) = decided(
+            &cfg,
+            &p,
+            Some(verdict(&p.cpv, Status::Allowed, "")),
+            "",
+            Status::Clean,
+        );
         assert!(d.pass && d.label == "allowed");
         // What Portage does resolve is told apart from what it doesn't.
         let listed: Vec<Pending> = serde_json::from_str(
@@ -1533,11 +1911,23 @@ diff -ruN --no-dereference -x .git 1.0/work/x/README 1.1/work/x/README
         let (d, scans) = decided(&cfg, &p, None, "", Status::Failed);
         assert!(!d.pass && scans == 1);
         // An installed release is a rebuild.
-        let (d, scans) = decided(&cfg, &pending_of("app-misc/theirs-1.2", "app-misc/theirs", true), None, "", Status::Failed);
+        let (d, scans) = decided(
+            &cfg,
+            &pending_of("app-misc/theirs-1.2", "app-misc/theirs", true),
+            None,
+            "",
+            Status::Failed,
+        );
         assert!(d.pass && d.label == "installed" && scans == 0);
         // Not when its verdict was of another ebuild than the one there now.
         let was = verdict("app-misc/theirs-1.2", Status::Clean, "one");
-        let (d, scans) = decided(&cfg, &pending_of("app-misc/theirs-1.2", "app-misc/theirs", true), Some(was), "two", Status::Failed);
+        let (d, scans) = decided(
+            &cfg,
+            &pending_of("app-misc/theirs-1.2", "app-misc/theirs", true),
+            Some(was),
+            "two",
+            Status::Failed,
+        );
         assert!(!d.pass && scans == 1);
         // Ours passes as trusted; once it is off the list, the old verdict no longer holds.
         cfg.scan.trusted = vec!["app-misc/ours".into()];
@@ -1545,13 +1935,23 @@ diff -ruN --no-dereference -x .git 1.0/work/x/README 1.1/work/x/README
         let (d, _) = decided(&cfg, &ours, None, "", Status::Trusted);
         assert!(d.pass && d.label == "trusted");
         cfg.scan.trusted.clear();
-        let (d, scans) = decided(&cfg, &ours, Some(verdict(&ours.cpv, Status::Trusted, "")), "", Status::Failed);
+        let (d, scans) = decided(
+            &cfg,
+            &ours,
+            Some(verdict(&ours.cpv, Status::Trusted, "")),
+            "",
+            Status::Failed,
+        );
         assert!(!d.pass && scans == 1);
     }
 
     #[test]
     fn the_live_rule_fails_the_scan_itself() {
-        let agent = Agent { name: "none".into(), command: vec![], default: false };
+        let agent = Agent {
+            name: "none".into(),
+            command: vec![],
+            default: false,
+        };
         let mut v = verdict("app-misc/theirs-9999", Status::Clean, "");
         let p = pending_of("app-misc/theirs-9999", "app-misc/theirs", true);
         assert!(scan_into(&Config::default(), &agent, &p, &mut v, &mut std::io::sink()).is_err());
@@ -1576,7 +1976,15 @@ diff -ruN --no-dereference -x .git 1.0/work/x/README 1.1/work/x/README
         let (d, scans) = decided(&cfg, &p, known(Status::Allowed, "aa"), "bb", Status::Flagged);
         assert!(!d.pass && scans == 1);
         // A failed scan passes only as a security fix.
-        let d = decide(&cfg, &p, &HashSet::from(["dev-libs/foo".to_string()]), false, None, "", &mut |p| verdict(&p.cpv, Status::Failed, ""));
+        let d = decide(
+            &cfg,
+            &p,
+            &HashSet::from(["dev-libs/foo".to_string()]),
+            false,
+            None,
+            "",
+            &mut |p| verdict(&p.cpv, Status::Failed, ""),
+        );
         assert!(d.pass && d.label == "failed, but a security fix");
     }
 
