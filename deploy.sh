@@ -3,6 +3,7 @@
 #
 #   ./deploy.sh [host] [diff]     show what differs from the system (default)
 #   ./deploy.sh [host] apply      show it, then copy the differing files to the system, after asking
+#                                 (refused when this machine is not that host; see below)
 #   ./deploy.sh [host] list       every deployed file as "<repo path>\t<system path>", for scripts
 #   ./deploy.sh [host] untracked  files in /etc/portage and /etc/systemd/system that no deployed
 #                                 file covers: what exists only on the system
@@ -64,6 +65,30 @@ if [[ $mode == apply && $EUID == 0 ]]; then
   echo "deploy: apply runs as the user, not as root or under sudo: home/ would go to root's home." >&2
   echo "        It asks for sudo itself for the files outside the home." >&2
   exit 2
+fi
+
+# A host's files go on that host only. Applying deck's on another machine replaced its fstab,
+# kernel command line, firewall and Portage configuration, and it stopped at the next boot. The
+# host's tracked fstab names its root file system, so when this machine's root has a UUID, that
+# UUID says whether this is the host (even when its hostname is wrong, e.g. after such a mistake);
+# otherwise the system's /etc/hostname has to be the host's name. DEPLOY_OTHER_HOST=1 skips this.
+if [[ $mode == apply && ${DEPLOY_OTHER_HOST-} != 1 ]]; then
+  want=$(awk '$1 !~ /^#/ && $2 == "/" && $1 ~ /^UUID=/ { print substr($1, 6); exit }' \
+    "$dir/etc/fstab" 2>/dev/null || true)
+  have=$(findmnt -no UUID --target "$sysroot/" 2>/dev/null || true)
+  this=$(cat "$sysroot/etc/hostname" 2>/dev/null || hostname)
+  if [[ -n $want && -n $have ]]; then
+    if [[ $want != "$have" ]]; then
+      echo "deploy: $dir/etc/fstab mounts / from UUID=$want, but this machine's root is $have:" >&2
+      echo "        these are not this machine's files. Nothing installed." >&2
+      echo "        (DEPLOY_OTHER_HOST=1 applies them anyway.)" >&2
+      exit 2
+    fi
+  elif [[ $host != "$this" ]]; then
+    echo "deploy: this machine is $this, not $host: $host's files are not for it. Nothing installed." >&2
+    echo "        (DEPLOY_OTHER_HOST=1 applies them anyway.)" >&2
+    exit 2
+  fi
 fi
 
 tmp=$(mktemp -d)

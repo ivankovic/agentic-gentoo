@@ -29,6 +29,7 @@ class Deploy(unittest.TestCase):
         self.write("hosts/t/recovery/README.md", "recovery\n")
         self.write("hosts/t/state/record.txt", "not deployed\n")
         self.write("hosts/t/inherit", "# shared\nhosts/base/etc\nhosts/base/usr-local/bin/tool\n")
+        self.write("etc/hostname", "t\n", base=self.root)  # the made-up root is host t
         self.git("init", "-q", ".")
         self.commit()
 
@@ -153,6 +154,29 @@ class Deploy(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("findmnt --verify", r.stderr)
         self.assertFalse((self.root / "etc/fstab").exists())
+
+    def test_apply_refuses_another_hosts_files(self):
+        (self.root / "etc/hostname").write_text("other\n")
+        r = self.deploy("t", "apply", answer="y\n")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("this machine is other, not t", r.stderr)
+        self.assertFalse((self.root / "etc/both.conf").exists())
+        self.assertEqual(self.deploy("t").returncode, 0)  # diff still shows what would change
+        r = self.deploy("t", "apply", answer="y\n", env={"DEPLOY_OTHER_HOST": "1"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((self.root / "etc/both.conf").exists())
+
+    def test_apply_refuses_another_root_file_system(self):
+        have = subprocess.run(["findmnt", "-no", "UUID", "--target", str(self.root)],
+                              capture_output=True, text=True).stdout.strip()
+        if not have:
+            self.skipTest("the temporary directory's file system has no UUID")
+        self.write("hosts/t/etc/fstab", "UUID=00000000-0000-0000-0000-000000000000 / btrfs defaults 0 0\n")
+        self.commit()
+        r = self.deploy("t", "apply", answer="y\n")  # the hostname matches; the root doesn't
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("this machine's root is " + have, r.stderr)
+        self.assertFalse((self.root / "etc/both.conf").exists())
 
     def test_untracked(self):
         self.deploy("t", "apply", answer="y\n")
