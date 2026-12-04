@@ -91,6 +91,25 @@ if [[ $mode == apply && ${DEPLOY_OTHER_HOST-} != 1 ]]; then
   fi
 fi
 
+# Not from a stale checkout: a clone a month behind deploys last month's files with last month's
+# deploy.sh, without the checks added since. apply fetches this repository (and DECK_HOST_DIR's)
+# and refuses while either is behind its upstream. One without an upstream, or a failed fetch
+# (offline), is let through with a note. DEPLOY_STALE_OK=1 skips this.
+if [[ $mode == apply && ${DEPLOY_STALE_OK-} != 1 ]]; then
+  for repo in "$root" ${ext:+"$ext"}; do
+    git -C "$repo" rev-parse -q --verify '@{upstream}' >/dev/null 2>&1 || continue
+    timeout 30 git -C "$repo" fetch -q 2>/dev/null ||
+      echo "deploy: couldn't fetch $repo; comparing with its last fetch" >&2
+    behind=$(git -C "$repo" rev-list --count 'HEAD..@{upstream}' 2>/dev/null || echo 0)
+    if ((behind > 0)); then
+      echo "deploy: $repo is $behind commit(s) behind $(git -C "$repo" rev-parse --abbrev-ref '@{upstream}'):" >&2
+      echo "        pull first (git -C $repo pull --ff-only). Nothing installed." >&2
+      echo "        (DEPLOY_STALE_OK=1 applies it as it is.)" >&2
+      exit 2
+    fi
+  done
+fi
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 

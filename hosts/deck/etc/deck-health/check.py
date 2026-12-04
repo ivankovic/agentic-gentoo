@@ -20,6 +20,10 @@ which the omni panel's maintenance tile shows; the last report is in /var/lib/de
             system's UKI. Its files are copied to /var/lib/deck-health/esp, inside @, so btrbk's
             hourly snapshots keep its history; esp.blkid records the partition's identity, which
             /etc/fstab refers to. Restoring it needs a live USB: runbook.md, "The ESP is damaged".
+  boot      /etc/fstab passes findmnt --verify, and every disk the kernel command line for new
+            images names (/etc/kernel/cmdline, dracut's kernel_cmdline) exists: another machine's
+            files deployed here show up now, not at the next boot
+            (/etc/kernel/install.d/00-deck-bootcheck.install, which also stops a kernel install).
 
 The SSD is every NVMe controller, the one under the root filesystem first; a machine without one
 skips nvme and unclean. The optional /etc/deck/host.conf (lines KEY=value) can say otherwise:
@@ -42,6 +46,7 @@ STATE = pathlib.Path("/var/lib/deck-health")
 KERNEL_SET = pathlib.Path("/etc/portage/sets/deck-kernels")
 WORLD_SETS = pathlib.Path("/var/lib/portage/world_sets")
 HOST_CONF = pathlib.Path("/etc/deck/host.conf")
+BOOTCHECK = pathlib.Path("/etc/kernel/install.d/00-deck-bootcheck.install")
 WEAR_LIMIT = 80
 
 
@@ -215,6 +220,15 @@ def main():
             store("unsafe_shutdowns" + suffix, unsafe)
 
     lines.append(keep_kernels())
+    r = run(str(BOOTCHECK), "check") if BOOTCHECK.exists() else None
+    if r is None:
+        lines.append(f"boot: no {BOOTCHECK}; not checked")
+    elif r.returncode != 0:
+        found = [l.removeprefix("deck-bootcheck: ") for l in r.stderr.splitlines() if l.strip()]
+        problems += [f"boot: {l}" for l in found] or [f"boot check failed ({r.returncode})"]
+        lines.append(f"boot: {len(found)} problem(s)")
+    else:
+        lines.append("boot: fstab and kernel command line name this machine's disks")
     line, problem = backup_esp(conf.get("ESP", "/efi"))
     lines.append(line)
     if problem:

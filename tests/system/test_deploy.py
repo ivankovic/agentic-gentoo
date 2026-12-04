@@ -178,6 +178,31 @@ class Deploy(unittest.TestCase):
         self.assertIn("this machine's root is " + have, r.stderr)
         self.assertFalse((self.root / "etc/both.conf").exists())
 
+    def test_apply_refuses_a_checkout_behind_its_upstream(self):
+        up, other = self.tmp / "up.git", self.tmp / "other"
+        self.git("clone", "-q", "--bare", str(self.repo), str(up), cwd=self.tmp)
+        self.git("remote", "add", "origin", str(up))
+        self.git("fetch", "-q", "origin")
+        self.git("branch", "-q", "--set-upstream-to=origin/" + self.branch())
+        self.git("clone", "-q", str(up), str(other), cwd=self.tmp)
+        self.write("hosts/t/etc/newer.conf", "newer\n", base=other)
+        self.commit(cwd=other)
+        self.git("push", "-q", "origin", "HEAD", cwd=other)
+        r = self.deploy("t", "apply", answer="y\n")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("1 commit(s) behind", r.stderr)
+        self.assertFalse((self.root / "etc/both.conf").exists())
+        r = self.deploy("t", "apply", answer="y\n", env={"DEPLOY_STALE_OK": "1"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.git("pull", "-q", "--ff-only")
+        r = self.deploy("t", "apply", answer="y\n")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((self.root / "etc/newer.conf").exists())
+
+    def branch(self):
+        return subprocess.run(["git", "branch", "--show-current"], cwd=self.repo, capture_output=True,
+                              text=True, check=True).stdout.strip()
+
     def test_untracked(self):
         self.deploy("t", "apply", answer="y\n")
         for rel, text in (("etc/portage/package.use/local", "x\n"), ("etc/portage/gnupg/key", "x\n"),

@@ -1,0 +1,50 @@
+#!/bin/sh
+# 00-deck-bootcheck.install: refuses to install a kernel whose boot configuration names disks this
+# machine doesn't have, and checks the same for deck-health.
+#
+#   kernel-install runs it first, as "<this> add <version> ...": on a problem it says so and exits
+#   77, which stops kernel-install before dracut builds a new image, so the images already on the
+#   ESP (which boot) stay as they are. Other commands are left alone.
+#   "<this> check" (deck-health, by hand) checks the same and /etc/fstab too; exit 1 on a problem.
+#
+# What it checks: every disk UUID that the kernel command line for new images names, in
+# /etc/kernel/cmdline and dracut's kernel_cmdline= (rd.luks.name=, rd.luks.uuid=, root=, resume=),
+# exists under /dev/disk/by-uuid; with check, also that /etc/fstab passes findmnt --verify. One
+# machine's files deployed on another (another host's /etc/kernel/cmdline or fstab) fail here
+# before they can make it unbootable.
+#
+# DECK_BOOTCHECK_ROOT=<dir> stands in for / (tests).
+r=${DECK_BOOTCHECK_ROOT:-}
+mode=${1:-check}
+case $mode in add | check) ;; *) exit 0 ;; esac
+
+problems=$(
+  {
+    [ -f "$r/etc/kernel/cmdline" ] && cat "$r/etc/kernel/cmdline"
+    # dracut's kernel_cmdline="..." lines, quotes removed.
+    cat "$r"/etc/dracut.conf "$r"/etc/dracut.conf.d/*.conf 2>/dev/null |
+      sed -n 's/^[[:space:]]*kernel_cmdline+*=["'\'']\{0,1\}\([^"'\'']*\).*/\1/p'
+  } | tr ' \t' '\n\n' | sed -n \
+    -e 's/^rd\.luks\.name=\([^=]*\)=.*/\1/p' \
+    -e 's/^rd\.luks\.uuid=\(luks-\)\{0,1\}\(.*\)/\2/p' \
+    -e 's/^\(root\|resume\)=UUID=\(.*\)/\2/p' \
+    -e 's|^\(root\|resume\)=/dev/disk/by-uuid/\(.*\)|\2|p' |
+    sort -u | while read -r uuid; do
+      [ -e "$r/dev/disk/by-uuid/$uuid" ] ||
+        echo "the kernel command line names disk $uuid, which this machine doesn't have"
+    done
+  if [ "$mode" = check ] && [ -f "$r/etc/fstab" ]; then
+    out=$(findmnt --verify --tab-file "$r/etc/fstab" 2>&1) ||
+      echo "/etc/fstab fails findmnt --verify: $(echo "$out" | grep -m1 '\[E\]' | sed 's/^[[:space:]]*//')"
+  fi
+)
+
+[ -z "$problems" ] && exit 0
+echo "$problems" | sed 's/^/deck-bootcheck: /' >&2
+if [ "$mode" = add ]; then
+  echo "deck-bootcheck: kernel $2 NOT installed: no new image was built, the ones on the ESP are unchanged." >&2
+  echo "deck-bootcheck: fix /etc/kernel/cmdline or /etc/dracut.conf.d (another machine's files?), then" >&2
+  echo "deck-bootcheck: emerge --config sys-kernel/gentoo-kernel (or -bin)." >&2
+  exit 77
+fi
+exit 1
