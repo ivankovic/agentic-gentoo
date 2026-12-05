@@ -40,8 +40,9 @@ btrfs-progs, dosfstools, gptfdisk, parted, nvme-cli, smartmontools, efibootmgr, 
 iwd (doing its own DHCP), git, tmux, vim, lsof, strace, htop. No desktop, no sshd. root has no
 password and is logged in automatically on tty1: the LUKS passphrase is the gate.
 
-The initramfs is generic, built inside systemd-nspawn, with only dm-crypt and the keyboard drivers
-(`etc/dracut.conf.d/10-recovery.conf`); the console stays on the firmware's framebuffer.
+The initramfs is generic, built inside systemd-nspawn, with dm-crypt and dracut's generic storage,
+USB and keyboard drivers (`etc/dracut.conf.d/10-recovery.conf`); the console stays on the
+firmware's framebuffer.
 
 ## Keeping it up to date
 

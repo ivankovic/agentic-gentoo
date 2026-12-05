@@ -2,9 +2,10 @@
 # deck-rollback: put the main system's root (@) back to one of its snapshots. Run with it unmounted
 # (deck mount off).
 #
-# Lists the snapshots of @ (btrbk's hourly @.<time> and the emerge wrapper's @.pre-emerge.<time>),
-# asks which, then on the btrfs top level: renames @ to @.broken.<now> and makes a writable
-# snapshot of the chosen one the new @. Nothing is deleted: to undo, do the same with @.broken.*.
+# Lists the snapshots of @ (btrbk's hourly @.<time>, the emerge wrapper's @.pre-emerge.<time> and
+# deploy.sh's @.pre-deploy.<time>), asks which, then on the btrfs top level: renames @ to
+# @.broken.<now> and makes a writable snapshot of the chosen one the new @. Nothing is deleted:
+# to undo, do the same with @.broken.*.
 # /home, /var/log, /var/tmp and the snapshots are separate subvolumes and stay as they are.
 #
 # The kernels on the ESP aren't part of @. If the restored root lacks the modules of the kernel

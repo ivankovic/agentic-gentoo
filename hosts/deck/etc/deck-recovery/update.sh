@@ -79,7 +79,8 @@ fi
 # The initramfs settings beyond 10-recovery.conf.
 {
   echo "# Written by update.sh from host.conf."
-  [[ -n $INITRD_DRIVERS ]] && echo "drivers+=\" $INITRD_DRIVERS \""
+  # add_drivers: drivers+= would make the initramfs's driver list exclusive.
+  [[ -n $INITRD_DRIVERS ]] && echo "add_drivers+=\" $INITRD_DRIVERS \""
   if [[ $SSH == yes ]]; then
     echo 'add_dracutmodules+=" crypt-ssh "'
     echo 'dropbear_port="2222"'

@@ -24,6 +24,10 @@ which the omni panel's maintenance tile shows; the last report is in /var/lib/de
             images names (/etc/kernel/cmdline, dracut's kernel_cmdline) exists: another machine's
             files deployed here show up now, not at the next boot
             (/etc/kernel/install.d/00-deck-bootcheck.install, which also stops a kernel install).
+  recovery  where the recovery system is set up (/etc/deck-recovery/host.conf), without booting
+            it: its partition (by label) is there, its UKI on the ESP unlocks that partition
+            (rd.luks.name), its initramfs has the USB keyboard driver and, with SSH=yes, dropbear,
+            and its last update (/var/lib/deck-recovery/updated) is at most 6 weeks old.
 
 The SSD is every NVMe controller, the one under the root filesystem first; a machine without one
 skips nvme and unclean. The optional /etc/deck/host.conf (lines KEY=value) can say otherwise:
@@ -41,12 +45,16 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 
 STATE = pathlib.Path("/var/lib/deck-health")
 KERNEL_SET = pathlib.Path("/etc/portage/sets/deck-kernels")
 WORLD_SETS = pathlib.Path("/var/lib/portage/world_sets")
 HOST_CONF = pathlib.Path("/etc/deck/host.conf")
 BOOTCHECK = pathlib.Path("/etc/kernel/install.d/00-deck-bootcheck.install")
+RECOVERY_CONF = pathlib.Path("/etc/deck-recovery/host.conf")
+RECOVERY_STAMP = pathlib.Path("/var/lib/deck-recovery/updated")
+RECOVERY_DAYS = 42
 WEAR_LIMIT = 80
 
 
@@ -150,6 +158,78 @@ def backup_esp(esp):
     return f"esp: copied to {dest} ({size})", None
 
 
+def pe_sections(data):
+    """{name: bytes} of a PE image's sections (a UKI's .cmdline, .initrd, ...); {} if it isn't one."""
+    if data[:2] != b"MZ":
+        return {}
+    pe = int.from_bytes(data[0x3C:0x40], "little")
+    if data[pe:pe + 4] != b"PE\0\0":
+        return {}
+    count = int.from_bytes(data[pe + 6:pe + 8], "little")
+    table = pe + 24 + int.from_bytes(data[pe + 20:pe + 22], "little")
+    found = {}
+    for i in range(count):
+        h = data[table + 40 * i:table + 40 * (i + 1)]
+        size, raw, at = (int.from_bytes(h[o:o + 4], "little") for o in (8, 16, 20))
+        found[h[:8].rstrip(b"\0").decode("ascii", "replace")] = data[at:at + (min(size, raw) if size else raw)]
+    return found
+
+
+def initrd_contents(initrd):
+    """(file listing, the kernel's modules.builtin) of an initramfs image, by lsinitrd."""
+    with tempfile.NamedTemporaryFile(suffix=".img") as f:
+        f.write(initrd)
+        f.flush()
+        listing = run("lsinitrd", f.name).stdout
+        path = next((l.split()[-1] for l in listing.splitlines() if l.endswith("/modules.builtin")), None)
+        return listing, run("lsinitrd", "-f", path, f.name).stdout if path else ""
+
+
+def recovery(esp, conf_path=RECOVERY_CONF, stamp=RECOVERY_STAMP, dev="/dev/disk", contents=initrd_contents):
+    """(report line, problems) for the recovery system, checked on disk without booting it."""
+    if not conf_path.exists():
+        return "recovery: not set up here", []
+    conf = host_conf(conf_path)
+    label = conf.get("RECOVERY_LABEL", "")
+    problems = []
+    part = pathlib.Path(dev, "by-partlabel", label)
+    if not label or not part.exists():
+        problems.append(f"recovery: no partition labelled {label!r} ({conf_path} is another machine's?)")
+    try:
+        when = datetime.datetime.fromisoformat(stamp.read_text().strip().replace("Z", "+00:00"))
+        age = (datetime.datetime.now(datetime.timezone.utc) - when).days
+        if age > RECOVERY_DAYS:
+            problems.append(f"recovery: last updated {age} days ago (deck-recovery-update.service)")
+    except (OSError, ValueError):
+        age = None
+        problems.append("recovery: never updated (sudo bash /etc/deck-recovery/refresh.sh --enroll)")
+    if esp:
+        uki = pathlib.Path(esp, "EFI/Linux", f"{label}.efi")
+        try:
+            sections = pe_sections(uki.read_bytes())
+        except OSError as e:
+            sections = None
+            problems.append(f"recovery: {uki}: {e.strerror}")
+        if sections is not None:
+            cmdline = sections.get(".cmdline", b"").rstrip(b"\0").decode(errors="replace")
+            uuids = re.findall(r"\brd\.luks\.name=([^=\s]+)=", cmdline)
+            if not uuids:
+                problems.append(f"recovery: {uki.name}'s command line names no LUKS volume")
+            for u in uuids:
+                volume = pathlib.Path(dev, "by-uuid", u)
+                if not volume.exists():
+                    problems.append(f"recovery: {uki.name} unlocks disk {u}, which this machine doesn't have")
+                elif part.exists() and volume.resolve() != part.resolve():
+                    problems.append(f"recovery: {uki.name} unlocks disk {u}, not the recovery partition")
+            listing, builtin = contents(sections.get(".initrd", b""))
+            if "usbhid.ko" not in listing and "usbhid.ko" not in builtin:
+                problems.append(f"recovery: {uki.name}'s initramfs has no USB keyboard driver (usbhid)")
+            if conf.get("SSH") == "yes" and "dropbear" not in listing:
+                problems.append(f"recovery: {uki.name}'s initramfs has no dropbear (SSH=yes in {conf_path})")
+    line = f"recovery: {label}, updated {'never' if age is None else f'{age} days ago'}"
+    return line + (f", {len(problems)} problem(s)" if problems else ", ok"), problems
+
+
 def store_text(path, text):
     tmp = path.with_name(path.name + ".new")
     tmp.write_text(text)
@@ -229,6 +309,9 @@ def main():
         lines.append(f"boot: {len(found)} problem(s)")
     else:
         lines.append("boot: fstab and kernel command line name this machine's disks")
+    line, found = recovery(conf.get("ESP", "/efi"))
+    lines.append(line)
+    problems += found
     line, problem = backup_esp(conf.get("ESP", "/efi"))
     lines.append(line)
     if problem:

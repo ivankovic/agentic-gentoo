@@ -19,7 +19,11 @@ it writes nothing and takes no input. Needs python3 (Debian and Ubuntu have it).
                       result of its last scrub (ok, failed, running, never; ran: before the
                       last reboot, the result not kept) and its age in days, from
                       btrfs-scrub@<mount>.service or, for /, btrfs-scrub.service, and hints:
-                      "no sync timer", "no scrub timer for <mount>"
+                      "no sync timer", "no health timer", "no scrub timer for <mount>"; health,
+                      where deck-health is installed: the age in days of its last report and that
+                      report's PROBLEM lines (null: it never ran; /var/lib/deck-health/report);
+                      recovery_age_days, where the recovery is set up: days since its last
+                      update (null: never; /var/lib/deck-recovery/updated)
 """
 import datetime
 import json
@@ -126,6 +130,30 @@ def scrubs(timers):
     return found, hints
 
 
+def age_days(path):
+    """Days since path changed, or None when it isn't there."""
+    try:
+        return int((time.time() - os.stat(path).st_mtime) // 86400)
+    except OSError:
+        return None
+
+
+def health(report, age):
+    """deck-health's last report: {"age_days", "problems"} (its PROBLEM: lines), None if it never ran."""
+    if report is None:
+        return None
+    return {"age_days": age, "problems": [l[len("PROBLEM: "):] for l in report.splitlines() if l.startswith("PROBLEM: ")]}
+
+
+def recovery_age(stamp):
+    """Days since the recovery's last update, from refresh.sh's stamp (an ISO time), None if none."""
+    try:
+        when = datetime.datetime.fromisoformat(stamp.strip().replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return None
+    return (datetime.datetime.now(datetime.timezone.utc) - when).days
+
+
 def gentoo():
     """What a Gentoo host adds; None elsewhere, so other hosts' reports stay as they were."""
     if not os.path.exists("/etc/gentoo-release"):
@@ -146,8 +174,14 @@ def gentoo():
     if listed is not None:
         timers = {w for l in listed.splitlines() for w in l.split() if w.endswith(".timer")}
         out["scrubs"], out["hints"] = scrubs(timers)
+        if os.path.exists("/etc/deck-health/check.py") and "deck-health.timer" not in timers:
+            out["hints"].insert(0, "no health timer")
         if not any("sync" in t for t in timers):
             out["hints"].insert(0, "no sync timer")
+    if os.path.exists("/etc/deck-health/check.py"):
+        out["health"] = health(read("/var/lib/deck-health/report"), age_days("/var/lib/deck-health/report"))
+    if os.path.exists("/etc/deck-recovery/host.conf"):
+        out["recovery_age_days"] = recovery_age(read("/var/lib/deck-recovery/updated"))
     return out
 
 

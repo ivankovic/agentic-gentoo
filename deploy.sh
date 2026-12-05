@@ -31,7 +31,8 @@
 # marks files whose repo version isn't committed, checks a new /etc/fstab (findmnt --verify) and
 # that every module a new /etc/pam.d file names is installed, and installs nothing when one of
 # those fails. What it overwrites is first copied to /var/backups/deploy/<time>/ (root's files)
-# and ~/.local/state/deck/deploy-backups/<time>/ (the home's). A tracked file missing from the
+# and ~/.local/state/deck/deploy-backups/<time>/ (the home's), and when root's files change, @
+# gets a read-only snapshot first (@snapshots/@.pre-deploy.<time>). A tracked file missing from the
 # working tree is reported and skipped.
 #
 # untracked leaves out /etc/portage/gnupg and savedconfig, *.disabled, .keep*, sets a program wrote
@@ -363,6 +364,25 @@ read -r -p "Proceed? [y/N] " answer
 stamp=$(date +%Y%m%dT%H%M%S)
 sysbak=$sysroot/var/backups/deploy/$stamp
 userbak=${XDG_STATE_HOME:-$HOME/.local/state}/deck/deploy-backups/$stamp
+
+# Before root's files change: a read-only snapshot of @, as the emerge wrapper takes one, so a
+# deploy that breaks the boot is undone from the recovery (deck-rollback lists it). The last 5 are
+# kept. Without a btrfs top level with @ and @snapshots (BTRFS_POOL in /etc/deck/host.conf, else
+# /mnt/btr_pool) there is none, and the files still go in with their backups.
+if ((need_sudo)) && [[ -z $sysroot ]]; then
+  pool=$(sed -n 's/^[[:space:]]*BTRFS_POOL=//p' /etc/deck/host.conf 2>/dev/null | tail -n 1 | tr -d "\"'" || true)
+  pool=${pool:-/mnt/btr_pool}
+  if sudo test -d "$pool/@" -a -d "$pool/@snapshots"; then
+    if sudo btrfs subvolume snapshot -r "$pool/@" "$pool/@snapshots/@.pre-deploy.$stamp" >/dev/null; then
+      echo "deploy: snapshot @snapshots/@.pre-deploy.$stamp (deck-rollback can return to it)"
+      # shellcheck disable=SC2016 # expanded by the root shell
+      sudo sh -c 'ls -d "$1"/@snapshots/@.pre-deploy.* | sort | head -n -5' sh "$pool" |
+        while read -r old; do sudo btrfs subvolume delete "$old" >/dev/null; done
+    else
+      echo "deploy: WARNING: no snapshot of $pool/@; going ahead (the backups below still are)" >&2
+    fi
+  fi
+fi
 kept=()
 backup() {
   local dst=$1 who=$2 to

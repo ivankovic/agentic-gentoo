@@ -25,6 +25,17 @@ class Hosts(unittest.TestCase):
                   "/dev/sdb1 /srv/data btrfs rw 0 0\n/dev/sda1 /efi vfat rw 0 0\ntmpfs /tmp tmpfs rw 0 0\n")
         self.assertEqual(hoststatus.btrfs_mounts(mounts), {"/dev/mapper/root": ["/", "/home"], "/dev/sdb1": ["/srv/data"]})
 
+    def test_health_report_problems(self):
+        report = "kernel: 6.18.1\nboot: 1 problem(s)\nPROBLEM: boot: the kernel command line names disk x\n"
+        self.assertEqual(hoststatus.health(report, 2), {"age_days": 2, "problems": ["boot: the kernel command line names disk x"]})
+        self.assertEqual(hoststatus.health("no problems\n", 0)["problems"], [])
+        self.assertIsNone(hoststatus.health(None, None))
+
+    def test_recovery_age(self):
+        self.assertEqual(hoststatus.recovery_age("2000-01-01T00:00:00Z\n") > 9000, True)
+        self.assertIsNone(hoststatus.recovery_age(None))
+        self.assertIsNone(hoststatus.recovery_age("garbage"))
+
     def test_report_is_json_with_the_old_keys(self):
         r = subprocess.run(["python3", str(DECK / "usr-local/share/deck-status/hoststatus")], capture_output=True, text=True)
         report = json.loads(r.stdout)

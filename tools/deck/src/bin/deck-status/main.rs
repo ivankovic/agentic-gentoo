@@ -12,7 +12,8 @@
 //! Hosts:    each server in ~/.config/deck/hosts.toml, every 5 minutes while online: its
 //!           hoststatus over ssh with a key that can only run that, and its sites over HTTPS. A
 //!           Gentoo host also reports its last world update and open advisories: over 14 days, or
-//!           any, counts as a problem. A host marked home_only is checked only at home; away,
+//!           any, counts as a problem; so do its deck-health problems (or a report over 2 days
+//!           old, or none) and a recovery last updated over 6 weeks ago (or never). A host marked home_only is checked only at home; away,
 //!           `via` tells from another host's listening ports whether its tunnel is up; `unlock`
 //!           tells a host that booted and waits for its disk's passphrase (its initramfs answers
 //!           on that port) from one that is down. Offline, nothing is checked: hosts show as
@@ -35,6 +36,7 @@ use std::time::{Duration, Instant};
 
 const RECOVERY_DAYS: i64 = 42;
 const WORLD_DAYS: i64 = 14;
+const HEALTH_DAYS: i64 = 2;
 const FULL: i64 = 85;
 const NET_EVERY: u64 = 60;
 const SLOW_EVERY: u64 = 300;
@@ -250,6 +252,38 @@ fn gentoo(g: &Value) -> (Vec<String>, Vec<String>) {
             problems.push(format!("{n} advisor{}", if n == 1 { "y" } else { "ies" }));
         }
         detail.push(format!("advisories: {n}"));
+    }
+    match g.get("health") {
+        None => {}
+        Some(Value::Null) => problems.push("health check never ran".into()),
+        Some(h) => {
+            let age = h["age_days"].as_i64().unwrap_or(0);
+            if age > HEALTH_DAYS {
+                problems.push(format!("health check {age} days old"));
+            }
+            let found: Vec<&str> = h["problems"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            problems.extend(found.iter().map(|p| format!("health: {p}")));
+            detail.push(format!(
+                "health: {} problem(s), checked {age} days ago",
+                found.len()
+            ));
+        }
+    }
+    match g.get("recovery_age_days") {
+        None => {}
+        Some(Value::Null) => problems.push("recovery updates not set up".into()),
+        Some(a) => {
+            let a = a.as_i64().unwrap_or(0);
+            if a > RECOVERY_DAYS {
+                problems.push(format!("recovery {a} days old"));
+            }
+            detail.push(format!("recovery updated {a} days ago"));
+        }
     }
     for s in g.get("scrubs").and_then(Value::as_array).into_iter().flatten() {
         let ago = s["age_days"]
@@ -907,6 +941,26 @@ mod tests {
             ["no world update on record"]
         );
         assert_eq!(gentoo(&json!({"advisories": 1})).0, ["1 advisory"]);
+    }
+
+    #[test]
+    fn health_and_recovery_are_problems() {
+        let fresh = json!({"health": {"age_days": 0, "problems": []}, "recovery_age_days": 30});
+        assert!(gentoo(&fresh).0.is_empty());
+        let g =
+            json!({"health": {"age_days": 5, "problems": ["boot: disk x missing"]}, "recovery_age_days": 50});
+        assert_eq!(
+            gentoo(&g).0,
+            [
+                "health check 5 days old",
+                "health: boot: disk x missing",
+                "recovery 50 days old"
+            ]
+        );
+        assert_eq!(
+            gentoo(&json!({"health": null, "recovery_age_days": null})).0,
+            ["health check never ran", "recovery updates not set up"]
+        );
     }
 
     #[test]

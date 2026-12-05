@@ -73,6 +73,24 @@ deploying with `DECK_HOST_DIR=<that dir>` (or restoring the single file from it)
 `systemctl reset-failed <unit>`. Verify by sourcing the restored host.conf and checking
 `test -e /dev/disk/by-partlabel/$RECOVERY_LABEL`.
 
+The same mistake from a stale clone once overwrote a server's fstab, hostname, firewall, kernel
+command line and make.conf; it only showed at the next reboot, which ended in emergency mode.
+The guards since then, each with a test:
+
+- `deploy.sh apply` refuses another host's files (the root filesystem's UUID in the host's
+  fstab, else `/etc/hostname`; `DEPLOY_OTHER_HOST=1` overrides) and a checkout behind its
+  upstream (`DEPLOY_STALE_OK=1`), and snapshots @ first (`@snapshots/@.pre-deploy.<time>`,
+  which `deck-rollback` in the recovery lists).
+- `etc/kernel/install.d/00-deck-bootcheck.install` stops kernel-install (exit 77) when the
+  command line names disks the machine doesn't have; deck-health runs it with `check`, and
+  also checks the recovery's UKI, partition, initramfs drivers and age, without booting it.
+- `hoststatus` reports deck-health's problems and the recovery's age, so a server's show on
+  deck's bar. A server keeps its copy in `~/.local/bin/deck-hoststatus`: copy the new one
+  there by hand after changing it.
+
+The recovery's initramfs takes dracut's generic drivers (`add_drivers+=`): `drivers=` is an
+exclusive list, and it left out vendor HID drivers.
+
 ## Status bar
 
 `deck-status` (user service) gathers `~/.local/state/deck/status.json` every 5 min; force a
