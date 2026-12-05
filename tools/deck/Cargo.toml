@@ -5,7 +5,7 @@ edition = "2024"
 description = "deck's own programs: packages and patches, usage, documents, status, attention, terminals"
 publish = false
 
-# `deck` is the router (hosts/deck/usr-local/bin/deck): this is `deck patches`.
+# `deck` is the router (layers/base/usr-local/bin/deck): this is `deck patches`.
 [[bin]]
 name = "deck-patches"
 path = "src/main.rs"

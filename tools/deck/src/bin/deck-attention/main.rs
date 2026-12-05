@@ -8,7 +8,7 @@
 //!             commits on no remote, for more than a day; a week or more: soon, else backlog
 //!   drift     config files that differ between deck and the agentic-gentoo repo (`./deploy.sh`),
 //!             in content or in being executable. The files are those of `./deploy.sh <host>
-//!             list`, for the host directory ~/.config/deck/host-dir names, else hosts/<hostname>;
+//!             list`, for the host directory ~/.config/deck/host-dir names (else the repo's hosts/<hostname>);
 //!             the repo is ~/src/agentic-gentoo unless ~/.config/deck/repo names another
 //!   crashes   programs that crashed (dumped core) in the last 3 days, from coredumpctl; not
 //!             programs in Portage's build directory (package tests during an emerge)

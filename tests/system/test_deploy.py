@@ -71,6 +71,32 @@ class Deploy(unittest.TestCase):
             "hosts/base/usr-local/bin/tool": root + "/usr/local/bin/tool",
         })
 
+    def test_a_private_host_dir_takes_whole_layers(self):
+        # The host's directory in another checkout, named by ~/.config/deck/host-dir; it inherits
+        # a whole layer of this repository and a part of another.
+        self.write("layers/base/etc/base.conf", "base\n")
+        self.write("layers/base/home/.bashrc", "# bashrc\n")
+        self.write("layers/desktop/etc/a.conf", "a\n")
+        self.write("layers/desktop/etc/b.conf", "b\n")
+        self.commit()
+        private = self.tmp / "private"
+        self.write("hosts/p/etc/own.conf", "own\n", base=private)
+        self.write("hosts/p/inherit", "layers/base\nlayers/desktop/etc/a.conf\n", base=private)
+        self.git("init", "-q", ".", cwd=private)
+        self.commit(cwd=private)
+        self.write(".config/deck/host-dir", "../private/hosts/p\n", base=self.home)
+        r = self.deploy("p", "list")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        got = sorted(l.split("\t")[1] for l in r.stdout.splitlines())
+        root = str(self.root)
+        self.assertEqual(got, sorted([root + "/etc/own.conf", root + "/etc/base.conf", root + "/etc/a.conf",
+                                      str(self.home / ".bashrc")]))
+        self.write("hosts/p/inherit", "layers/nonsense\n", base=private)
+        self.commit(cwd=private)
+        r = self.deploy("p", "list")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("not a layer", r.stderr)
+
     def test_diff_then_apply_then_up_to_date(self):
         self.write("etc/both.conf", "edited on the system\n", base=self.root)
         self.write("usr/local/bin/tool", "#!/bin/sh\n", base=self.root)  # same content, not executable

@@ -3,7 +3,7 @@
 Mail on deck, one program: `deck mail view` reads and writes mail in the terminal, over notmuch
 (it was mmm, Marko's Mail Machine, until 2026-11-29); the rest of `deck-mail` (the family archive,
 sync with Gmail) is here too
-([hosts/deck/email.md](../../hosts/deck/email.md)). mmm's config and state moved to deck-mail's
+(the host's `email.md`, kept with its private files). mmm's config and state moved to deck-mail's
 folders the first time `deck mail view` ran; drafts keep their names (`…@mmm`, `~/Mail/mmm-drafts`).
 
 ```sh
@@ -37,12 +37,12 @@ deck mail view from:hep date:1y..  # one notmuch query
   as a PDF deck-mail makes of it (`deck-mail mail`); what became of it shows under its headers,
   Esc or `u` takes it back. Mail with a PDF waiting is in the
   Waiting tab and marked ☁ in the list; a tab's count is its mail that needs you, unread or
-  waiting. `deck-mail sync` does the sending ([email.md](../../hosts/deck/email.md)).
+  waiting. `deck-mail sync` does the sending (the host's `email.md`).
 - **The Screener**: new mail from senders you don't know (`?` in the list) and mail that looks like
   spam (`⚠`), from deck-mail's filter, wait in the Screener tab instead of the Inbox. Opening one
   says why in the footer. `A` lets the sender in, `B` blocks them (to the Bin, now and later); `u`
   undoes. `U` unsubscribes: it says how (one click, a mail to write, a page), `U` again does it.
-  ([email.md](../../hosts/deck/email.md), "Spam and the screener".)
+  (the host's `email.md`, "Spam and the screener".)
 - **Writing**: `c` a new mail, `r` reply, `R` reply to all, `f` forward (the message being read;
   in the list, the thread's newest). The draft opens in `$VISUAL` / `$EDITOR` (nvim): headers
   (From, To, Cc, Bcc, Subject, and `Attach:` lines, one file each), then your text, then the
@@ -88,7 +88,7 @@ deck mail view runs `notmuch` for everything and never writes mail files; Gmail 
 
 ## The rest of deck-mail
 
-The same program does the rest of deck's mail ([hosts/deck/email.md](../../hosts/deck/email.md)):
+The same program does the rest of deck's mail (the host's `email.md`, kept with its private files):
 `sync` (deck's archives, deletes and spam reports to Gmail over IMAP, `imap.rs` and `push.rs`, then
 mbsync and notmuch), `config`, `send`, `filter` and the screener (`filter.rs`), and the family
 archive (`archive.rs`, `review.rs`, `dav.rs`, `render.rs`). All of it was a Python script until

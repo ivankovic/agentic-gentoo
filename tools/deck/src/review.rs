@@ -1692,7 +1692,7 @@ mod tests {
 
     #[test]
     fn the_repository_config_reads() {
-        let host = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../hosts/deck");
+        let host = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/host");
         let cfg = Config::load(&host).unwrap();
         // Whichever agent it is: none is built in.
         let agent = cfg.agent(None).unwrap();

@@ -8,20 +8,23 @@
 #   ./deploy.sh [host] untracked  files in /etc/portage and /etc/systemd/system that no deployed
 #                                 file covers: what exists only on the system
 #
-# host defaults to $(hostname). Mapping, as in hosts/<host>/README.md:
-#   hosts/<host>/home/     -> ~
-#   hosts/<host>/etc/      -> /etc       (sudo)
-#   hosts/<host>/portage/  -> /etc/portage (sudo)
-#   hosts/<host>/usr-local/ -> /usr/local  (sudo)
-#   hosts/<host>/recovery/root/, README.md -> /etc/deck-recovery/root/, RECOVERY.md (sudo): the
+# A host's files are its own, kept outside this public repository (a private git checkout, e.g.
+# ~/src/infra/hosts/<host>): the directory DECK_HOST_DIR names, else ~/.config/deck/host-dir (a
+# path, relative to the home or absolute; the deck tools read the same file), else hosts/<host>
+# here. host defaults to $(hostname). Mapping, inside that directory:
+#   home/      -> ~
+#   etc/       -> /etc         (sudo)
+#   portage/   -> /etc/portage (sudo)
+#   usr-local/ -> /usr/local   (sudo)
+#   recovery/root/, recovery/README.md -> /etc/deck-recovery/root/, RECOVERY.md (sudo): the
 #     recovery system's files, which its update (etc/deck-recovery/update.sh) puts on it
 # Everything else (state/, README.md, ...) is a record, not deployed.
 #
-# A host kept elsewhere: DECK_HOST_DIR=<dir> ./deploy.sh <host> takes the host's files from <dir>
-# (a git checkout) instead of hosts/<host>. A host can share another's files: hosts/<host>/inherit
-# (or <dir>/inherit) names repository paths, one per line, e.g. hosts/deck/home/.config/niri or
-# hosts/deck/recovery/root, deployed as if they were its own. Its own files win over inherited ones
-# with the same target.
+# The generic files are here, in layers/<name>/ with the same layout: base (any host's tools and
+# upkeep), desktop, laptop, email, apps. The host's inherit file names what it takes from this
+# repository, one path per line: a whole layer (layers/base) or part of one
+# (layers/desktop/home/.config/niri); hosts/<host>/... paths work too. Its own files win over
+# inherited ones with the same target.
 #
 # Only files tracked by git are deployed, in their working-tree version. Deploying only ever goes
 # repo -> system, and never deletes anything on the system: a file removed from the repo stays on
@@ -60,8 +63,11 @@ for arg in "$@"; do
   esac
 done
 
+if [[ -z $ext && -f $HOME/.config/deck/host-dir ]]; then
+  ext=$(cd "$HOME" && realpath -- "$(<"$HOME/.config/deck/host-dir")")
+fi
 dir=${ext:-hosts/$host}
-[[ -d $dir ]] || { echo "deploy: no $dir; hosts: $(ls hosts | tr '\n' ' ')" >&2; exit 2; }
+[[ -d $dir ]] || { echo "deploy: no host directory $dir (set DECK_HOST_DIR or ~/.config/deck/host-dir)" >&2; exit 2; }
 if [[ $mode == apply && $EUID == 0 ]]; then
   echo "deploy: apply runs as the user, not as root or under sudo: home/ would go to root's home." >&2
   echo "        It asks for sudo itself for the files outside the home." >&2
@@ -154,9 +160,16 @@ inherited=()
 if [[ -f $dir/inherit ]]; then
   while read -r p; do
     [[ -z $p || $p == '#'* ]] && continue
-    [[ $p =~ ^(hosts/[^/]+)/(((home|etc|portage|usr-local|recovery/root)(/.*)?)|recovery/README\.md)$ && -e $p ]] \
-      || { echo "deploy: $dir/inherit: $p is not a deployable path under hosts/<host>/" >&2; exit 2; }
-    inherited+=("${BASH_REMATCH[1]}"$'\t'"${BASH_REMATCH[2]}")
+    p=${p%/}
+    if [[ $p =~ ^layers/[^/]+$ && -d $p ]]; then  # a whole layer: each part it has
+      for part in home etc portage usr-local recovery/root recovery/README.md; do
+        [[ -e $p/$part ]] && inherited+=("$p"$'\t'"$part")
+      done
+      continue
+    fi
+    [[ $p =~ ^((hosts|layers)/[^/]+)/(((home|etc|portage|usr-local|recovery/root)(/.*)?)|recovery/README\.md)$ && -e $p ]] \
+      || { echo "deploy: $dir/inherit: $p is not a layer or a deployable path in one" >&2; exit 2; }
+    inherited+=("${BASH_REMATCH[1]}"$'\t'"${BASH_REMATCH[3]}")
   done <"$dir/inherit"
 fi
 

@@ -1,6 +1,6 @@
 # deck-patches
 
-`deck patches` (through the router, [hosts/deck/usr-local/bin/deck](../../hosts/deck/usr-local/bin/deck)).
+`deck patches` (through the router, [layers/base/usr-local/bin/deck](../../layers/base/usr-local/bin/deck)).
 
 What is installed on a Gentoo machine, where each package came from, which carry local patches,
 where each patch stands upstream, and AI agents' security and performance reviews of the code that
@@ -34,10 +34,12 @@ deck patches scan list                             # every verdict, tab-separate
 deck patches scan allow <cat/pkg-ver> [--note TEXT]  # let a blocked version be installed
 ```
 
-It reads the host's directory, `~/src/agentic-gentoo/hosts/$(hostname)` unless `--host-dir`,
-`DECK_HOST_DIR` or `~/.config/deck/host-dir` says otherwise (the file, a path relative to the home or
-absolute, is for a host kept in another repository; it holds where the environment is cleared, as
-in the emerge wrapper's gate). Nothing is cached: every start reads the system afresh.
+It reads the host's directory, kept in a private repository: the one `--host-dir` or
+`DECK_HOST_DIR` names, else `~/.config/deck/host-dir` (a path relative to the home or absolute; a
+file, so it holds where the environment is cleared, as in the emerge wrapper's gate). The patches
+are the host's own `portage/patches` and those of the layers its `inherit` file names
+(`layers/<name>/portage/patches` in this repository, found at `~/src/agentic-gentoo` unless
+`~/.config/deck/repo` names it). Nothing is cached: every start reads the system afresh.
 
 ## Origin
 
@@ -248,7 +250,7 @@ holds up a security fix (a package with a GLSA affecting this machine, from the 
 version through after a look. A flagged version's trees stay in the cache for reading; otherwise
 only the versions the next scan compares with are kept.
 
-**The gate.** `sudo emerge` ([hosts/deck/usr-local/sbin/emerge](../../hosts/deck/usr-local/sbin/emerge))
+**The gate.** `sudo emerge` ([layers/base/usr-local/sbin/emerge](../../layers/base/usr-local/sbin/emerge))
 runs `deck patches scan gate -- <its arguments>` as the user before anything else, for every
 emerge that installs (not `-C`, `--depclean`, `--fetchonly`, ...): it scans what has no verdict
 yet and refuses the emerge when anything is blocked. A version that is installed already passes
@@ -345,7 +347,7 @@ Its tests run a fake eSCL scanner on localhost; the PDF test needs `mutool`.
 
 ## The session's own programs
 
-These were Python scripts in hosts/deck/usr-local/bin until 2026-11-29; each was checked against
+These were Python scripts in hosts/deck/usr-local/bin (now layers/base) until 2026-11-29; each was checked against
 the script it replaced on deck itself (the same output), and the scripts' tests came along.
 
 - `deck-attention` ([src/bin/deck-attention](src/bin/deck-attention/main.rs)): what on deck wants

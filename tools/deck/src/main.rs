@@ -14,7 +14,7 @@ mod vdb;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use model::{Model, date, default_host_dir};
+use model::{Model, date, default_host_dir, repo_of};
 use review::Kind;
 use std::path::PathBuf;
 use track::State;
@@ -295,7 +295,7 @@ fn main() -> Result<()> {
                 .with_context(|| format!("no patch {id}"))?;
             let f = &m.files[row.file.with_context(|| format!("{id}: its file is gone"))?];
             let target = f.applies.map(|i| (m.pkgs[i].cp(), m.pkgs[i].pvr.clone()));
-            patchview::show(&repo_of(&m.host_dir), &m.host_dir.join(&f.rel), target)
+            patchview::show(&repo_of(&m.host_dir), &f.path, target)
         }
         Some(Cmd::Stage { id, no_terminal }) => {
             let s = m.stage(&id)?;
@@ -346,14 +346,6 @@ fn main() -> Result<()> {
             Cmd::Usage { .. } | Cmd::Fork { .. } | Cmd::Push { .. } | Cmd::Review { .. } | Cmd::Scan { .. },
         ) => unreachable!(),
     }
-}
-
-/// The repository a host directory is in: `<repo>/hosts/<host>`.
-fn repo_of(host_dir: &std::path::Path) -> PathBuf {
-    host_dir
-        .ancestors()
-        .nth(2)
-        .map_or_else(|| host_dir.to_path_buf(), PathBuf::from)
 }
 
 fn review_cmd(host_dir: &std::path::Path, cmd: &ReviewCmd) -> Result<()> {

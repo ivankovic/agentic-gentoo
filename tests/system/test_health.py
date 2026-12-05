@@ -7,11 +7,11 @@ import shutil
 import tempfile
 import unittest
 
-from _load import DECK, script
+from _load import BASE, LAPTOP, script
 
-portage = script(DECK / "etc/deck-health/portage.py", "deck_health_portage")
-check = script(DECK / "etc/deck-health/check.py", "deck_health_check")
-vitals = script(DECK / "etc/deck-vitals/vitals.py", "deck_vitals")
+portage = script(BASE / "etc/deck-health/portage.py", "deck_health_portage")
+check = script(BASE / "etc/deck-health/check.py", "deck_health_check")
+vitals = script(LAPTOP / "etc/deck-vitals/vitals.py", "deck_vitals")
 
 
 class WorldUpdate(unittest.TestCase):

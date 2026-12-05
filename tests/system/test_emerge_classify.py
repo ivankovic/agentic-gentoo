@@ -5,9 +5,9 @@ import subprocess
 import tempfile
 import unittest
 
-from _load import DECK
+from _load import BASE
 
-EMERGE = DECK / "usr-local/sbin/emerge"
+EMERGE = BASE / "usr-local/sbin/emerge"
 
 
 def classify(*args, cwd="/"):

@@ -1,0 +1,7 @@
+# What this host takes from agentic-gentoo's layers, one path per line: a whole layer, or a part
+# of one. The host's own files next to this one (home/, etc/, portage/, usr-local/, recovery/)
+# win over inherited ones with the same target.
+layers/base
+layers/desktop
+# A headless machine takes parts instead of the whole desktop, e.g.:
+#   layers/desktop/home/.config/foot

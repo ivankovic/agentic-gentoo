@@ -1,4 +1,4 @@
-//! deck-mail: the mail setup on deck (hosts/deck/email.md), one program. Gmail accounts kept
+//! deck-mail: the mail setup on deck (layers/email; the host's email.md), one program. Gmail accounts kept
 //! offline in ~/Mail with mbsync, indexed by notmuch, read in `deck-mail view` (it was mmm), sent
 //! through msmtp(q). Tags carry archive, delete and spam both ways: Gmail's changes come in with
 //! the fetch, deck's go out (push) before it, over IMAP. Mail's PDFs, and mail itself as a PDF, go

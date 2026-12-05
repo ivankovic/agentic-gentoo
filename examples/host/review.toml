@@ -1,0 +1,48 @@
+# What this host reviews for security and performance, and which AI agents do it (tools/deck: `deck
+# review`, and the Review tab). Reports and findings stay out of this public repository, in
+# ~/.local/state/deck/reviews: a finding may be a vulnerability nobody has reported yet.
+#
+# Tiers, for what to review first: 1 our own code (no one else reads it, some runs as root or on
+# mail from anyone); 2 parses untrusted input on every incoming mail; 3 parses network or radio
+# input as root, or files from strangers; 4 the lock screen; 5 the rest worth a look.
+
+[budget]
+# `deck patches review auto` (daily, after the sync) reviews pending updates of watched code, at most this
+# many runs a day. Full reviews (baselines) only run when asked for.
+auto_per_day = 3
+
+# An agent reads the prompt on stdin and writes its report, in Markdown, on stdout. It runs in
+# `jail --no-src`, with only the code under review mounted, read-only: no ~/src, no secrets.
+# Another agent is another [[agent]]; `default` picks the one used unless one is named.
+# It starts in the code under review, which may hold the agent's own project files: an agent must
+# not honour them (Claude Code's .claude/settings.json can run hooks).
+[[agent]]
+name = "claude"
+default = true
+command = [
+    "claude", "-p",
+    # No settings files (so no project hooks), and the file tools kept to the code under review.
+    "--restricted",
+    "--tools", "Read,Grep,Glob",
+    "--strict-mcp-config",
+    "--no-session-persistence",
+]
+[scan]
+# Our own code, built from the clones on this machine by live ebuilds: not scanned.
+trusted = ["app-portage/deck", "mail-client/deck-mail", "dev-util/omnidiff"]
+# Upstream's binaries (besides -bin packages): only their ebuild can be read.
+prebuilt = ["sys-kernel/linux-firmware", "sys-firmware/intel-microcode"]
+
+# Our own code, from the agentic-gentoo repository: the version is the last commit that touched
+# its paths. `package` is the installed package it runs as, for its measured usage.
+[[local]]
+name = "jail"
+tier = 1
+paths = ["layers/base/usr-local/bin/jail", "layers/base/usr-local/bin/git"]
+focus = "The sandbox for coding agents and for code under review, and the host git guard: any way out of it defeats its purpose."
+
+# Packages worth a review, from their source at the installed version.
+[[package]]
+atom = "dev-libs/gmime"
+tier = 2
+focus = "Parses the headers and MIME structure of every incoming mail."

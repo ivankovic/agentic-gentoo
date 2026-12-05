@@ -7,8 +7,15 @@ status-bar checks end to end. Everything below was verified by running it.
 
 Public tooling and configuration for Gentoo hosts with an agent in the loop:
 
-- `deploy.sh [host] [diff|apply|list|untracked]` — installs a host's tracked files
-  (`hosts/<host>/{home,etc,portage,usr-local,recovery}`) onto the system; never deletes.
+- `layers/<name>/` — the generic files (base, desktop, laptop, email, apps), laid out like the
+  system (`home etc portage usr-local recovery`). Nothing machine-specific or personal: a
+  host's own files (identity, disks, firewall, make.conf, git identity, mail accounts,
+  review.toml, its runbook) live in its directory in a private repository (`~/src/infra/hosts/
+  <host>` here), whose `inherit` file names the layers it takes. `examples/host` shows one.
+  The secrets scan refuses anything new under `hosts/`.
+- `deploy.sh [host] [diff|apply|list|untracked]` — installs a host's tracked files (its own,
+  then what it inherits) onto the system; never deletes. The host directory comes from
+  `DECK_HOST_DIR`, else `~/.config/deck/host-dir` (which the deck tools read too).
   `apply` asks first, backs up what it overwrites, validates a new `/etc/fstab` and PAM
   modules, and uses sudo for everything outside `~`. Commit before applying: uncommitted
   files are marked "NOT COMMITTED", and the repo's rule is to install reviewed commits only.
@@ -64,9 +71,9 @@ host over ssh, installing its own `etc/deck-recovery/host.conf` and `systemctl r
 
 ## Gotcha: per-host files on other machines (a clobbered recovery config)
 
-A server keeps its own host dir (e.g. `~/src/infra/hosts/<name>`) with an `inherit` file
-naming the shared paths in this repo; its own files win over inherited ones. Deploying
-`hosts/deck` directly onto another machine overwrites per-host files such as
+Every host keeps its own host dir (e.g. `~/src/infra/hosts/<name>`) with an `inherit` file
+naming the layers it takes from this repo; its own files win over inherited ones. Deploying
+one host's dir onto another machine overwrites per-host files such as
 `etc/deck-recovery/host.conf` (disk labels, LUKS/ESP UUIDs, network, SSH) — that is what made
 `deck-recovery-update.service` fail with "no /dev/disk/by-partlabel/\<label\>". Fix by
 deploying with `DECK_HOST_DIR=<that dir>` (or restoring the single file from it), then
@@ -84,8 +91,8 @@ The guards since then, each with a test:
 - `etc/kernel/install.d/00-deck-bootcheck.install` stops kernel-install (exit 77) when the
   command line names disks the machine doesn't have; deck-health runs it with `check`, and
   also checks the recovery's UKI, partition, initramfs drivers and age, without booting it.
-- `hoststatus` reports deck-health's problems and the recovery's age, so a server's show on
-  deck's bar. A server keeps its copy in `~/.local/bin/deck-hoststatus`: copy the new one
+- `hoststatus` (`layers/base/usr-local/share/deck-status/`) reports deck-health's problems
+  and the recovery's age, so a server's show on deck's bar. A server keeps its copy in `~/.local/bin/deck-hoststatus`: copy the new one
   there by hand after changing it.
 
 The recovery's initramfs takes dracut's generic drivers (`add_drivers+=`): `drivers=` is an

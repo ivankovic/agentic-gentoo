@@ -1,4 +1,4 @@
-"""The host git guard (hosts/deck/usr-local/bin/git), in a home of its own.
+"""The host git guard (layers/base/usr-local/bin/git), in a home of its own.
 
 Each test gets a temporary HOME with src/ in it; the wrapper is run from the repository by path
 and runs the real git (/usr/bin/git) itself. What a jailed program would do is done here with the
@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import unittest
 
-BIN = pathlib.Path(__file__).resolve().parents[2] / "hosts/deck/usr-local/bin"
+BIN = pathlib.Path(__file__).resolve().parents[2] / "layers/base/usr-local/bin"
 GUARD = BIN / "git"
 REAL = "/usr/bin/git"
 REFUSED = 128

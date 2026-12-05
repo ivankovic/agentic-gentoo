@@ -7,9 +7,9 @@ import subprocess
 import tempfile
 import unittest
 
-from _load import DECK, script
+from _load import BASE, script
 
-hoststatus = script(DECK / "usr-local/share/deck-status/hoststatus")
+hoststatus = script(BASE / "usr-local/share/deck-status/hoststatus")
 
 
 class Hosts(unittest.TestCase):
@@ -37,14 +37,14 @@ class Hosts(unittest.TestCase):
         self.assertIsNone(hoststatus.recovery_age("garbage"))
 
     def test_report_is_json_with_the_old_keys(self):
-        r = subprocess.run(["python3", str(DECK / "usr-local/share/deck-status/hoststatus")], capture_output=True, text=True)
+        r = subprocess.run(["python3", str(BASE / "usr-local/share/deck-status/hoststatus")], capture_output=True, text=True)
         report = json.loads(r.stdout)
         for key in ("host", "uptime", "load", "cpus", "reboot", "reboot_pkgs", "failed", "disks", "containers", "listening"):
             self.assertIn(key, report)
 
 
 class Nosnap(unittest.TestCase):
-    NOSNAP = DECK / "usr-local/bin/deck-nosnap"
+    NOSNAP = BASE / "usr-local/bin/deck-nosnap"
 
     def run_it(self, *args):
         # A PATH without btrfs: no argument here may reach it.

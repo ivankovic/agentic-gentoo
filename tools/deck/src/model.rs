@@ -39,9 +39,9 @@ pub fn date(epoch: i64) -> String {
     }
 }
 
-/// ~/.config/deck/host-dir names the directory of a host kept outside this repository (a path,
-/// relative to the home or absolute); it holds even where the environment is cleared, as for the
-/// emerge wrapper's gate. Without it, ~/src/agentic-gentoo/hosts/<hostname>.
+/// ~/.config/deck/host-dir names the directory of the host, kept outside this public repository
+/// (a path, relative to the home or absolute); it holds even where the environment is cleared, as
+/// for the emerge wrapper's gate. Without it, ~/src/agentic-gentoo/hosts/<hostname>.
 pub fn default_host_dir() -> Result<PathBuf> {
     let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
     if let Ok(dir) = fs::read_to_string(home.join(".config/deck/host-dir")) {
@@ -49,6 +49,23 @@ pub fn default_host_dir() -> Result<PathBuf> {
     }
     let host = fs::read_to_string("/etc/hostname").context("reading /etc/hostname")?;
     Ok(home.join("src/agentic-gentoo/hosts").join(host.trim()))
+}
+
+/// The agentic-gentoo repository: the one the host directory is in when it is `<repo>/hosts/<host>`,
+/// else the one ~/.config/deck/repo names, else ~/src/agentic-gentoo (as deck-attention finds it).
+pub fn repo_of(host_dir: &Path) -> PathBuf {
+    if let Some(r) = host_dir
+        .ancestors()
+        .nth(2)
+        .filter(|r| r.join("deploy.sh").is_file())
+    {
+        return r.to_path_buf();
+    }
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+    match fs::read_to_string(home.join(".config/deck/repo")) {
+        Ok(dir) => home.join(dir.trim()),
+        Err(_) => home.join("src/agentic-gentoo"),
+    }
 }
 
 impl Model {
@@ -61,7 +78,7 @@ impl Model {
         }
         let track_path = host_dir.join("upstream.toml");
         let pkgs = vdb::load()?;
-        let files = patches::scan(&host_dir, &pkgs);
+        let files = patches::scan(&host_dir, &repo_of(&host_dir), &pkgs);
         let tracking = Tracking::load(&track_path)?;
         let mut patch_counts = vec![0; pkgs.len()];
         for f in &files {
@@ -149,7 +166,7 @@ impl Model {
             .file
             .map(|i| &self.files[i])
             .with_context(|| format!("{id}: its file is gone"))?;
-        send::stage(upstream, id, &self.host_dir.join(&file.rel))
+        send::stage(upstream, id, &file.path)
     }
 
     /// How far the patch has come on its way upstream (`send::progress`).

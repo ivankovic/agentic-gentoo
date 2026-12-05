@@ -2,11 +2,26 @@
 
 Tooling for installing and running Gentoo with an agent in the loop.
 
-## Hosts
+## Layers and hosts
 
-Records of real installs, kept as reference for the installer:
+Only generic code, configuration and documentation are here. A machine's own files (identity,
+disks, firewall, `make.conf`, personal settings, its install record) are kept in a private
+repository, one directory per host; [examples/host](examples/host/) shows what one holds.
 
-- [hosts/deck](hosts/deck/) — ThinkPad T14s Gen 4: LUKS2 + btrfs, systemd-boot UKI, binhost, niri.
+The generic files are in [layers/](layers/), each laid out like the system (`home/`, `etc/`,
+`portage/`, `usr-local/`, `recovery/`):
+
+- [layers/base](layers/base/) — any host: the deck tools, the emerge wrapper, the jail and the git
+  guard, health checks and the kernel-install boot check, the daily sync, scrubs, snapshots,
+  hardening, and the recovery system.
+- [layers/desktop](layers/desktop/) — niri, quickshell, foot, mako, swaylock, greetd, the theme.
+- [layers/laptop](layers/laptop/) — Wi-Fi (iwd), fans and power (deck-vitals), firmware updates.
+- [layers/email](layers/email/) — deck-mail, notmuch and aerc; the accounts, searches and
+  signatures are the host's own.
+- [layers/apps](layers/apps/) — personal applications and their patches.
+
+A host's `inherit` file names the layers, or parts of them, it takes. [overlay/](overlay/) is the
+local Portage overlay.
 
 ## Tools
 
@@ -18,14 +33,17 @@ Records of real installs, kept as reference for the installer:
 
 ## Deploying
 
-`./deploy.sh [host]` shows how a host's tracked files differ from this machine; `./deploy.sh
-[host] apply` shows the same and installs them after asking (sudo for `/etc`). The host defaults
-to `$(hostname)`. It only copies repo → system and never deletes anything on the system.
+`./deploy.sh [host]` shows how a host's tracked files (its own and the layers it inherits) differ
+from this machine; `./deploy.sh [host] apply` shows the same and installs them after asking (sudo
+for `/etc`). The host's directory is the one `~/.config/deck/host-dir` names (or
+`DECK_HOST_DIR`). It only copies repo → system and never deletes anything on the system.
 
 `apply` runs as you, not under sudo. It marks files whose repo version isn't committed, refuses a
 new `/etc/fstab` that fails `findmnt --verify` or a `/etc/pam.d` file naming a module that isn't
 installed, and keeps what it overwrites in `/var/backups/deploy/<time>/` (the home's files in
-`~/.local/state/deck/deploy-backups/<time>/`). `./deploy.sh [host] untracked` goes the other way:
+`~/.local/state/deck/deploy-backups/<time>/`), after a read-only snapshot of the root
+(`@snapshots/@.pre-deploy.<time>`). It refuses another machine's files and a checkout behind its
+upstream. `./deploy.sh [host] untracked` goes the other way:
 files in `/etc/portage` and `/etc/systemd/system` that the repo doesn't cover. `./deploy.sh [host]
 list` prints every deployed file and its place on the system, for scripts. Tests:
 `python3 -m unittest discover -s tests/system`.
@@ -84,8 +102,8 @@ Copyright 2026 Marko Ivankovic. Licensed under
 [Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International](LICENSE)
 (CC BY-NC-ND 4.0), except:
 
-- **Ebuilds** keep the license in their header: [gitleaks](hosts/deck/overlay/dev-util/gitleaks/)
-  GPL-2, as Gentoo ebuilds are; [omnidiff](hosts/deck/overlay/dev-util/omnidiff/) AGPL-3.0-or-later,
+- **Ebuilds** keep the license in their header: [gitleaks](overlay/dev-util/gitleaks/)
+  GPL-2, as Gentoo ebuilds are; [omnidiff](overlay/dev-util/omnidiff/) AGPL-3.0-or-later,
   as upstream ships them.
-- **[niri's config.kdl](hosts/deck/home/.config/niri/config.kdl)** is based on niri's default
+- **[niri's config.kdl](layers/desktop/home/.config/niri/config.kdl)** is based on niri's default
   configuration and stays under niri's license, GPL-3.0-or-later.

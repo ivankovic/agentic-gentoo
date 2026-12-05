@@ -9,7 +9,8 @@ import sys
 sys.dont_write_bytecode = True  # no __pycache__ beside the scripts that get deployed
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-DECK = ROOT / "hosts/deck"
+BASE = ROOT / "layers/base"  # any host's tools
+LAPTOP = ROOT / "layers/laptop"
 
 
 def script(path, name=None):

@@ -282,8 +282,10 @@ for path in hosts/core/etc/fstab hosts/laptop/etc/fstab state/usage.db notes/ses
   printf 'x\n' | stage "$path"
   t block "path: $path" 'denied path' "$scan" --staged
 done
-printf 'x\n' | stage hosts/deck/etc/fstab
-t pass "path: hosts/deck/etc/fstab" - "$scan" --staged
+printf 'y\n' | stage hosts/deck/etc/fstab
+t block "path: hosts/deck/etc/fstab (own host, but hosts/ takes nothing new)" 'denied path' "$scan" --staged
+git -C "$repo" reset -q -- hosts/deck/etc/fstab
+t pass "the own host's directory in history" - "$scan" --range HEAD
 printf 'x\n' | stage hosts/other/etc/keys
 commit -m 'a foreign host'
 t block "another host's directory in a commit" 'denied path' "$scan" --range HEAD~1..HEAD

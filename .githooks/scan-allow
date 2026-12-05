@@ -12,7 +12,7 @@ mail-address (you|user|name)@(gmail\.com|your\.domain|host)
 mail-address a@b\.hr
 # systemd instances, not addresses: journald@vitals.conf, user@1000.service.
 mail-address [^@]+@[^@]*\.(conf|service|socket|timer|mount|slice|target|scope|path)
-# A utility's public senders, in a filter example (hosts/deck/email.md).
+# A utility's public senders, in a filter example (a host's email.md, kept privately).
 mail-address (racuni|no-reply)@hep\.hr
 # An upstream author, in a patch taken from upstream.
 mail-address kenvandereerden@hotmail\.com

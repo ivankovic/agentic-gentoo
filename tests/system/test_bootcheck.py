@@ -7,9 +7,9 @@ import subprocess
 import tempfile
 import unittest
 
-from _load import DECK
+from _load import BASE
 
-PLUGIN = DECK / "etc/kernel/install.d/00-deck-bootcheck.install"
+PLUGIN = BASE / "etc/kernel/install.d/00-deck-bootcheck.install"
 HERE = "11111111-2222-3333-4444-555555555555"
 OTHER = "99999999-8888-7777-6666-555555555555"
 
