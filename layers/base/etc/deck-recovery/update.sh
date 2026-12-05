@@ -104,11 +104,17 @@ if [[ $SSH == yes ]]; then
   echo "sys-kernel/dracut-crypt-ssh ~amd64" > "$ROOT/etc/portage/package.accept_keywords/ssh"
   install -D -m 600 /etc/dropbear/initramfs.authorized_keys "$ROOT/etc/dropbear/initramfs.authorized_keys"
   install -D -m 600 /etc/dropbear/initramfs_ed25519_key "$ROOT/etc/dropbear/initramfs_ed25519_key"
+  # crypt-ssh copies the .pub next to the key (for the fingerprint it prints).
+  if [[ -s /etc/dropbear/initramfs_ed25519_key.pub ]]; then
+    install -m 644 /etc/dropbear/initramfs_ed25519_key.pub "$ROOT/etc/dropbear/initramfs_ed25519_key.pub"
+  fi
   install -D -m 600 /etc/dropbear/initramfs.authorized_keys "$ROOT/root/.ssh/authorized_keys"
   services+=(sshd.service)
 fi
 
-nspawn=(systemd-nspawn --quiet --directory="$ROOT" --resolv-conf=copy-host --slice=build.slice
+# replace-host: the root's resolv.conf is a symlink to resolved's stub (for the recovery itself,
+# see below), which copy-host leaves alone; on a host without resolved, nothing answers there.
+nspawn=(systemd-nspawn --quiet --directory="$ROOT" --resolv-conf=replace-host --slice=build.slice
   --bind-ro=/var/db/repos/gentoo --bind=/var/cache/distfiles)
 
 "${nspawn[@]}" emerge --quiet-build --update --deep --newuse --noreplace "${packages[@]}" @world
@@ -148,7 +154,7 @@ if [[ -n $ESP ]]; then
   # in it), so a build that fails or is cut short leaves the recovery that worked.
   uki=EFI/Linux/$RECOVERY_LABEL.efi
   rm -f "$ESP/$uki.new"
-  "${nspawn[@]}" --bind="$ESP:/efi" dracut --force --uefi --kver "$kver" "/efi/$uki.new"
+  "${nspawn[@]}" --resolv-conf=off --bind="$ESP:/efi" dracut --force --uefi --kver "$kver" "/efi/$uki.new"
   sections=$(objdump -h "$ESP/$uki.new" 2>/dev/null) && [[ $sections == *.linux* && $sections == *.initrd* ]] ||
     { rm -f "$ESP/$uki.new"; echo "update.sh: the new UKI is incomplete; $ESP/$uki is unchanged" >&2; exit 1; }
   mv -f "$ESP/$uki.new" "$ESP/$uki"
