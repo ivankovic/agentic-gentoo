@@ -34,7 +34,8 @@
 # marks files whose repo version isn't committed, checks a new /etc/fstab (findmnt --verify) and
 # that every module a new /etc/pam.d file names is installed, and installs nothing when one of
 # those fails. What it overwrites is first copied to /var/backups/deploy/<time>/ (root's files)
-# and ~/.local/state/deck/deploy-backups/<time>/ (the home's), and when root's files change, @
+# and ~/.local/state/deck/deploy-backups/<time>/ (the home's), kept for 90 days and at least the
+# newest 5 of each; and when root's files change, @
 # gets a read-only snapshot first (@snapshots/@.pre-deploy.<time>). A tracked file missing from the
 # working tree is reported and skipped.
 #
@@ -430,5 +431,18 @@ for entry in "${changed[@]}"; do
   echo "installed $dst"
 done
 for d in "${kept[@]}"; do echo "deploy: what was there before is in $d"; done
+
+# Older backups go: those over 90 days old, but never the newest 5 (as many as the snapshots).
+cutoff=$(date -d '90 days ago' +%Y%m%dT%H%M%S)
+prune() {  # prune <backup directory> <command prefix: as_root or env>
+  local parent=$1 run=$2 d
+  "$run" test -d "$parent" || return 0
+  "$run" find "$parent" -mindepth 1 -maxdepth 1 -type d -name '[0-9]???????T??????' -printf '%f\n' |
+    sort | head -n -5 | while read -r d; do
+      if [[ $d < "$cutoff" ]]; then "$run" rm -rf -- "${parent:?}/$d" && echo "deploy: removed old backup $parent/$d"; fi
+    done
+}
+if ((need_sudo)) || [[ -n $sysroot ]]; then prune "${sysbak%/*}" as_root || true; fi
+prune "${userbak%/*}" env || true
 ((failed)) && { echo "deploy: $failed file(s) not installed." >&2; exit 1; }
 exit 0

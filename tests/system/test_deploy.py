@@ -1,6 +1,7 @@
 """deploy.sh against a made-up repository and a made-up root (DEPLOY_ROOT): list, diff, apply,
 untracked, and the errors that used to read as "up to date". Nothing outside the temporary
 directory is read or written; nothing runs through sudo."""
+import datetime
 import os
 import pathlib
 import shutil
@@ -132,6 +133,36 @@ class Deploy(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         kept = list((self.home / ".local/state/deck/deploy-backups").iterdir())
         self.assertEqual((kept[0] / ".config/app.conf").read_text(), "mine\n")
+
+    def test_apply_prunes_backups_over_90_days_keeping_5(self):
+        sysbaks, userbaks = self.root / "var/backups/deploy", self.home / ".local/state/deck/deploy-backups"
+        old = [f"2020010{i}T000000" for i in range(1, 8)]
+        for d in old:
+            (sysbaks / d).mkdir(parents=True)
+            (userbaks / d).mkdir(parents=True)
+        (sysbaks / "not-a-backup").mkdir()
+        self.write("etc/both.conf", "edited\n", base=self.root)
+        self.write(".config/app.conf", "mine\n", base=self.home)
+        r = self.deploy("t", "apply", answer="y\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for parent in (sysbaks, userbaks):
+            left = sorted(p.name for p in parent.iterdir() if p.name != "not-a-backup")
+            self.assertEqual(len(left), 5)          # the new one and the 4 newest old ones
+            self.assertEqual(left[:4], old[3:])
+            self.assertIn(f"removed old backup {parent}/{old[0]}", r.stdout)
+        self.assertTrue((sysbaks / "not-a-backup").is_dir())
+
+    def test_apply_keeps_recent_backups(self):
+        sysbaks = self.root / "var/backups/deploy"
+        recent = [(datetime.datetime.now() - datetime.timedelta(days=d)).strftime("%Y%m%dT%H%M%S")
+                  for d in range(1, 9)]
+        for d in recent:
+            (sysbaks / d).mkdir(parents=True)
+        self.write("etc/both.conf", "edited\n", base=self.root)
+        r = self.deploy("t", "apply", answer="y\n")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(len(list(sysbaks.iterdir())), 9)
+        self.assertNotIn("removed old backup", r.stdout)
 
     def test_apply_marks_uncommitted(self):
         self.write("hosts/t/portage/make.conf", "USE=y\n")

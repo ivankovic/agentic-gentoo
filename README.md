@@ -41,7 +41,7 @@ for `/etc`). The host's directory is the one `~/.config/deck/host-dir` names (or
 `apply` runs as you, not under sudo. It marks files whose repo version isn't committed, refuses a
 new `/etc/fstab` that fails `findmnt --verify` or a `/etc/pam.d` file naming a module that isn't
 installed, and keeps what it overwrites in `/var/backups/deploy/<time>/` (the home's files in
-`~/.local/state/deck/deploy-backups/<time>/`), after a read-only snapshot of the root
+`~/.local/state/deck/deploy-backups/<time>/`) for 90 days, never fewer than the newest 5, after a read-only snapshot of the root
 (`@snapshots/@.pre-deploy.<time>`). It refuses another machine's files and a checkout behind its
 upstream. `./deploy.sh [host] untracked` goes the other way:
 files in `/etc/portage` and `/etc/systemd/system` that the repo doesn't cover. `./deploy.sh [host]
