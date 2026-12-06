@@ -1,6 +1,6 @@
 # AGENT.md — how this repository is worked on (notes from a working session)
 
-Written 2026-12-01 after surveying the whole repo, fixing its known gaps, and repairing two
+Written after surveying the whole repo, fixing its known gaps, and repairing two
 status-bar checks end to end. Everything below was verified by running it.
 
 ## What this repository is
@@ -20,7 +20,8 @@ Public tooling and configuration for Gentoo hosts with an agent in the loop:
   modules, and uses sudo for everything outside `~`. Commit before applying: uncommitted
   files are marked "NOT COMMITTED", and the repo's rule is to install reviewed commits only.
 - `tools/deck` and `tools/deck-mail` (Rust) — the machine's own programs, built on the host
-  by the local overlay's live ebuilds from this clone (`portage/env/deck-local-source.conf`).
+  by the local overlay's live ebuilds from this clone (`portage/env/deck-local-source.conf`, a host's
+  own file: it names the user's home; `examples/host` has one).
 - `.githooks/scan-secrets` + CI — keep secrets and private details out of this public repo
   (paths, token patterns, credential assignments, private addresses, EXIF, …).
 - `tests/run.sh` — every test: `tests/*/` plus `cargo test` in both crates. No root, no network.

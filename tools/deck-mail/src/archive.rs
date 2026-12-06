@@ -36,7 +36,7 @@ folder  Family Archive                     # where under the root; / for the roo
 # {date} (YYYY-MM-DD) {sender} {subject} {file}.
 layout  {year}/{month}/{day}-{category} - {name}
 # cert: a PEM file with a client certificate and its key, for a server that asks for one.
-#cert   ~/.local/share/ffca/deck.pem
+#cert   ~/.local/share/certs/client.pem
 # File names as they are, or \"hyphens\": ASCII, words joined by hyphens (17-Kuca-racun-12.pdf)
 style   spaces
 local   ~/Documents/Archive                # a copy on deck, same layout

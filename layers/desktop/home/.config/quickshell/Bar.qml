@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 
 // The status bar along the bottom: where the laptop is (home, away, a sign-in page, offline),
-// then deck, domaci and core (hosts.toml's order), each a dot and a name with its problems. Calm
+// then this machine and each server (hosts.toml's order), each a dot and a name with its problems. Calm
 // when all is well: grey text and green dots. Only "now" items are named (red); "soon" ones are
 // counted (amber); the backlog is only in the popup. A click opens a popup above the bar from
 // what deck-status already gathered (Status.qml), and asks it to gather again.

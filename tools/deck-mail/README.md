@@ -1,7 +1,7 @@
 # deck-mail
 
 Mail on deck, one program: `deck mail view` reads and writes mail in the terminal, over notmuch
-(it was mmm, Marko's Mail Machine, until 2026-11-29); the rest of `deck-mail` (the family archive,
+(it was a program of its own, mmm, before); the rest of `deck-mail` (the family archive,
 sync with Gmail) is here too
 (the host's `email.md`, kept with its private files). mmm's config and state moved to deck-mail's
 folders the first time `deck mail view` ran; drafts keep their names (`…@mmm`, `~/Mail/mmm-drafts`).
@@ -91,8 +91,8 @@ deck mail view runs `notmuch` for everything and never writes mail files; Gmail 
 The same program does the rest of deck's mail (the host's `email.md`, kept with its private files):
 `sync` (deck's archives, deletes and spam reports to Gmail over IMAP, `imap.rs` and `push.rs`, then
 mbsync and notmuch), `config`, `send`, `filter` and the screener (`filter.rs`), and the family
-archive (`archive.rs`, `review.rs`, `dav.rs`, `render.rs`). All of it was a Python script until
-2026-11-29; the port was checked against it on deck's own mail. The tests run Gmail, a WebDAV
+archive (`archive.rs`, `review.rs`, `dav.rs`, `render.rs`). All of it was a Python script before;
+the port was checked against it on real mail (the same results). The tests run Gmail, a WebDAV
 server and a scanner-free mail as fakes; the mail-as-PDF test needs `weasyprint` and `mutool`.
 
 ## Not yet

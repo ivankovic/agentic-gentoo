@@ -287,8 +287,8 @@ mod tests {
         assert_eq!(decoded("=?utf-8?q?ra=C4=8Dun.pdf?="), "račun.pdf");
         assert_eq!(decoded("plain.pdf"), "plain.pdf");
         assert_eq!(
-            decoded("MARKO =?utf-8?Q?IVANKOVIC=CC=81_?=potvrda.pdf"),
-            "MARKO IVANKOVIC\u{301} potvrda.pdf"
+            decoded("ANA =?utf-8?Q?HORVATIC=CC=81_?=potvrda.pdf"),
+            "ANA HORVATIC\u{301} potvrda.pdf"
         );
         assert_eq!(
             decoded("=?iso-8859-2?q?ra=E8un?= =?utf-8?b?LnBkZg==?="),

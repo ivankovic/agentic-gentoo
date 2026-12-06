@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn month_names() {
         assert_eq!(
-            dates_in("Zürich, 1. Dezember 2026", d(2026, 12, 2)),
+            dates_in("Wien, 1. Dezember 2026", d(2026, 12, 2)),
             [d(2026, 12, 1)]
         );
         assert_eq!(dates_in("am 7. März 2025", d(2026, 1, 1)), [d(2025, 3, 7)]);

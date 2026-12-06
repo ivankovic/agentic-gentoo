@@ -1,6 +1,6 @@
-//! `deck mail view`: reading and writing mail in the terminal, over notmuch (it was the view, Marko's
-//! Mail Machine, until 2026-11-29). Tags it changes reach Gmail through `deck-mail sync`, as
-//! anything else's do.
+//! `deck mail view`: reading and writing mail in the terminal, over notmuch (it was a program of
+//! its own, mmm, before). Tags it changes reach Gmail through `deck-mail sync`, as anything
+//! else's do.
 
 pub mod addresses;
 pub mod app;

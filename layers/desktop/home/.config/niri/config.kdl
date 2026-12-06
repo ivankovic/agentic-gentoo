@@ -257,8 +257,9 @@ layout {
 // The omni panel's "Keep awake" toggle pauses the timeouts.
 spawn-at-startup "swayidle" "-w" "timeout" "300" "swaylock -f" "timeout" "600" "niri msg action power-off-monitors" "before-sleep" "swaylock -f" "after-resume" "qs ipc call brightness auto"
 
-// Night light: warmer colours from sunset to sunrise, computed for the Zurich area (rounded).
-spawn-at-startup "wlsunset" "-l" "47.4" "-L" "8.5"
+// Night light: warmer colours from sunset to sunrise, for where the machine is: ~/.config/deck/
+// location, one line "latitude longitude" (rounded; a host's own file). Without it, none.
+spawn-sh-at-startup "set -- $(cat ~/.config/deck/location 2>/dev/null) && [ $# -eq 2 ] && exec wlsunset -l \"$1\" -L \"$2\""
 
 // Clipboard history for the omni panel (Mod+Alt+V). cliphist skips entries that password
 // managers mark as sensitive.

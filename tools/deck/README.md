@@ -340,15 +340,16 @@ git.
 `deck documents` ([src/bin/deck-documents](src/bin/deck-documents/main.rs)): the family archive
 (a folder of PDFs in `~/Files`, named as deck-mail names a mail's PDFs, by `deck-mail naming`) and
 the scanner, in one TUI. Documents are renamed, re-dated and re-categorised by moving them (never
-over another; `u` undoes). New ones are scanned from the Epson over eSCL (`escl.rs`: plain HTTP
-through `ureq`, no SANE), read by Tesseract on a thread as each page comes in, and joined, titled and
-dated by `mutool run` (`pdf.rs`). `deck documents check` asks the scanner what it is and can do.
+over another; `u` undoes). New ones are scanned over eSCL (`escl.rs`: AirPrint scanning, no SANE;
+HTTP, or HTTPS with the scanner's own certificate pinned, `http.rs`), read by Tesseract on a thread
+as each page comes in, and joined, titled and dated by `mutool run` (`pdf.rs`). `deck documents
+check` asks the scanner what it is and can do, and pins its certificate the first time.
 Its tests run a fake eSCL scanner on localhost; the PDF test needs `mutool`.
 
 ## The session's own programs
 
-These were Python scripts in hosts/deck/usr-local/bin (now layers/base) until 2026-11-29; each was checked against
-the script it replaced on deck itself (the same output), and the scripts' tests came along.
+These were Python scripts before; each was checked against the script it replaced (the same
+output), and the scripts' tests came along.
 
 - `deck-attention` ([src/bin/deck-attention](src/bin/deck-attention/main.rs)): what on deck wants
   a look, one line each (`--details`, `--json` for deck-status, `--seen`).

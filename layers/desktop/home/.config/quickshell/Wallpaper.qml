@@ -1,10 +1,12 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 
 // The wallpaper, on the background layer. niri's layer rule for the "wallpaper" namespace puts
 // it in the backdrop. The candlelit night variant fades in through dusk, following the sun as
-// wlsunset does (same rounded Zurich coordinates). Both images come from
+// wlsunset does, for where ~/.config/deck/location says the machine is ("latitude longitude", a
+// host's own file; without it, the day image only). Both images come from
 // ~/.local/share/wallpapers/academia.py.
 PanelWindow {
     id: root
@@ -24,8 +26,14 @@ PanelWindow {
     color: Theme.espresso
     mask: Region {}
 
-    readonly property real latitude: 47.4
-    readonly property real longitude: 8.5
+    FileView {
+        id: location
+        path: Quickshell.env("HOME") + "/.config/deck/location"
+    }
+    readonly property var place: (location.text() || "").trim().split(/\s+/).map(Number)
+    readonly property bool located: place.length === 2 && place.every(isFinite)
+    readonly property real latitude: located ? place[0] : 0
+    readonly property real longitude: located ? place[1] : 0
 
     // Solar elevation in degrees (low-precision almanac formula, good to a fraction of a degree).
     function sunElevation(date) {
@@ -45,6 +53,8 @@ PanelWindow {
 
     // 0 by day, 1 at night: the sun from 3° above the horizon to 6° below (civil dusk).
     function nightness() {
+        if (!located)
+            return 0;
         return Math.max(0, Math.min(1, (3 - sunElevation(new Date())) / 9));
     }
 

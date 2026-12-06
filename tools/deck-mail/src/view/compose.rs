@@ -1297,7 +1297,7 @@ mod tests {
 
     fn draft(kind: Kind) -> Draft {
         let mut d = Draft::empty(kind);
-        d.from = "Marko <m@example.org>".into();
+        d.from = "Ana <a@example.org>".into();
         d
     }
 

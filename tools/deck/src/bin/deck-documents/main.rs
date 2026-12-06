@@ -3,7 +3,7 @@
 //! The archive is a folder of PDFs filed as deck-mail files a mail's PDFs
 //! (`{year}/{month}/{day}-{category}-{name}.pdf`, 00 for a day or month not known), with deck-mail's
 //! categories and name style (`deck-mail naming`); files-sync keeps it with the file server. The
-//! scanner is the Epson's, over eSCL (AirPrint scanning: HTTPS, no SANE, no driver), page by page
+//! scanner is a network one, over eSCL (AirPrint scanning: HTTP or HTTPS, no SANE, no driver), page by page
 //! from the glass. Each page is read by Tesseract as it comes in, so the PDF is searchable and the
 //! dates it mentions are offered; MuPDF joins the pages and writes the title and date into the PDF.
 //! Nothing in the archive is ever overwritten (a name taken gets -2, -3…), and nothing is deleted.
@@ -15,7 +15,7 @@
 //!
 //! ~/.config/deck-documents, on deck only (the first run writes an example):
 //!
-//!   archive  ~/Files/Obiteljski Arhiv     # the archive's folder
+//!   archive  ~/Files/Archive              # the archive's folder (required)
 //!   scanner  https://192.0.2.10/eSCL      # the printer's eSCL address
 //!   scanner-cert sha256:…                 # its certificate, pinned: `check` writes it the first
 //!                                         # time; another certificate is refused after that
@@ -34,7 +34,7 @@ use std::time::Duration;
 
 const EXAMPLE: &str = "\
 # deck-documents: where the archive is, and the scanner. On deck only, not in the repo.
-archive  ~/Files/Obiteljski Arhiv     # the archive's folder (files-sync keeps it)
+archive  ~/Files/Archive              # the archive's folder
 scanner  https://192.0.2.10/eSCL      # the printer's eSCL address: its IP is in its network settings
 ocr      hrv+deu+eng                  # Tesseract's languages for reading scans; - for none
 ";
@@ -61,7 +61,7 @@ pub fn config_path() -> PathBuf {
 impl Config {
     fn parse(text: &str) -> Config {
         let mut c = Config {
-            archive: home().join("Files/Obiteljski Arhiv"),
+            archive: PathBuf::new(),
             scanner: String::new(),
             scanner_cert: None,
             ocr: "hrv+deu+eng".into(),
@@ -198,6 +198,7 @@ mod tests {
             ("http://198.51.100.5/eSCL", "-")
         );
         assert_eq!(Config::parse(EXAMPLE).scanner, "");
-        assert!(Config::parse(EXAMPLE).archive.ends_with("Files/Obiteljski Arhiv"));
+        assert!(Config::parse(EXAMPLE).archive.ends_with("Files/Archive"));
+        assert_eq!(Config::parse("ocr -\n").archive, PathBuf::new());
     }
 }

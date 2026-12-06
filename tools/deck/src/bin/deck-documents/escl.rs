@@ -1,6 +1,6 @@
 //! The scanner, over eSCL: AirPrint's scanning, HTTP(S) and XML, so no SANE and no driver.
 //! A job is POSTed to `ScanJobs`, the page fetched from the job's `NextDocument`. Over HTTPS
-//! (the Epson answers only there) its own certificate is pinned (http.rs).
+//! (some printers answer only there) its own certificate is pinned (http.rs).
 
 use crate::http::Client;
 use anyhow::{Context, Result, bail};
