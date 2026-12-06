@@ -743,6 +743,29 @@ fn jail() -> Command {
     c
 }
 
+/// Which of these paths (files or directories) the repository has at `version`.
+fn present_at(repo: &Path, version: &str, paths: &[String]) -> Result<Vec<String>> {
+    let mut found = vec![];
+    for p in paths {
+        let ok = Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args([
+                "cat-file",
+                "-e",
+                &format!("{version}:{}", p.trim_end_matches('/')),
+            ])
+            .stderr(Stdio::null())
+            .status()
+            .context("running git cat-file")?
+            .success();
+        if ok {
+            found.push(p.clone());
+        }
+    }
+    Ok(found)
+}
+
 /// The source of a subject at a version, prepared once and kept: `<cache>/src/<slug>/<version>`.
 pub fn prepare(
     repo: &Path,
@@ -771,11 +794,25 @@ pub fn prepare(
     match s {
         Subject::Local(l) => {
             writeln!(log, "deck-patches: {} at {version}, from git", s.name())?;
+            // Only the paths there at that version: files move (a directory renamed, a layer
+            // split), and git archive refuses a path the version doesn't have. None there: the
+            // subject didn't exist yet, and all of it is new (no paths would archive everything).
+            let present = present_at(repo, version, &l.paths)?;
+            if present.is_empty() {
+                writeln!(
+                    log,
+                    "deck-patches: {}: none of its paths at {version}; all of it is new",
+                    s.name()
+                )?;
+                std::fs::write(&paths, &wanted)?;
+                std::fs::rename(&tmp, &dir)?;
+                return Ok(dir);
+            }
             let mut archive = Command::new("git")
                 .arg("-C")
                 .arg(repo)
                 .args(["archive", "--format=tar", version, "--"])
-                .args(&l.paths)
+                .args(&present)
                 .stdout(Stdio::piped())
                 .spawn()
                 .context("running git archive")?;
@@ -1531,6 +1568,43 @@ pub fn need_label(n: &Need, last: Option<&Run>) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn paths_present_at_an_older_version() {
+        let repo = std::env::temp_dir().join(format!("deck-review-moved-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(repo.join("tools/mail")).unwrap();
+        std::fs::write(repo.join("tools/mail/main.rs"), "fn main() {}\n").unwrap();
+        let git = |args: &[&str]| {
+            let out = Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-C"])
+                .arg(&repo)
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+        git(&["init", "-q"]);
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", "old"]);
+        let old = git(&["rev-parse", "--short", "HEAD"]);
+        git(&["mv", "tools/mail", "tools/deck-mail"]);
+        git(&["commit", "-q", "-m", "moved"]);
+        let now = vec![
+            "tools/deck-mail/main.rs".to_string(),
+            "tools/deck-mail/".to_string(),
+        ];
+        assert!(
+            present_at(&repo, &old, &now).unwrap().is_empty(),
+            "moved since: none there then"
+        );
+        assert_eq!(present_at(&repo, "HEAD", &now).unwrap(), now);
+        let both = vec!["tools/mail".to_string(), "tools/deck-mail".to_string()];
+        assert_eq!(present_at(&repo, &old, &both).unwrap(), ["tools/mail"]);
+        let _ = std::fs::remove_dir_all(&repo);
+    }
+
     use super::*;
 
     fn v(installed: &str, update: Option<&str>) -> Versions {
