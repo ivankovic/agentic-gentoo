@@ -3,7 +3,7 @@
 //! The archive is a folder of PDFs filed as deck-mail files a mail's PDFs
 //! (`{year}/{month}/{day}-{category}-{name}.pdf`, 00 for a day or month not known), with deck-mail's
 //! categories and name style (`deck-mail naming`); files-sync keeps it with the file server. The
-//! scanner is the Epson's, over eSCL (AirPrint scanning: HTTP, no SANE, no driver), page by page
+//! scanner is the Epson's, over eSCL (AirPrint scanning: HTTPS, no SANE, no driver), page by page
 //! from the glass. Each page is read by Tesseract as it comes in, so the PDF is searchable and the
 //! dates it mentions are offered; MuPDF joins the pages and writes the title and date into the PDF.
 //! Nothing in the archive is ever overwritten (a name taken gets -2, -3…), and nothing is deleted.
@@ -16,12 +16,15 @@
 //! ~/.config/deck-documents, on deck only (the first run writes an example):
 //!
 //!   archive  ~/Files/Obiteljski Arhiv     # the archive's folder
-//!   scanner  http://192.0.2.10/eSCL       # the printer's eSCL address
+//!   scanner  https://192.0.2.10/eSCL      # the printer's eSCL address
+//!   scanner-cert sha256:…                 # its certificate, pinned: `check` writes it the first
+//!                                         # time; another certificate is refused after that
 //!   ocr      hrv+deu+eng                  # Tesseract's languages; - for none
 
 mod archive;
 mod dates;
 mod escl;
+mod http;
 mod pdf;
 mod ui;
 
@@ -32,7 +35,7 @@ use std::time::Duration;
 const EXAMPLE: &str = "\
 # deck-documents: where the archive is, and the scanner. On deck only, not in the repo.
 archive  ~/Files/Obiteljski Arhiv     # the archive's folder (files-sync keeps it)
-scanner  http://192.0.2.10/eSCL       # the printer's eSCL address: its IP is in its network settings
+scanner  https://192.0.2.10/eSCL      # the printer's eSCL address: its IP is in its network settings
 ocr      hrv+deu+eng                  # Tesseract's languages for reading scans; - for none
 ";
 
@@ -40,6 +43,8 @@ pub struct Config {
     pub archive: PathBuf,
     /// The eSCL address; empty when not set.
     pub scanner: String,
+    /// The fingerprint of the scanner's certificate (https), once `check` has pinned it.
+    pub scanner_cert: Option<String>,
     pub ocr: String,
 }
 
@@ -58,6 +63,7 @@ impl Config {
         let mut c = Config {
             archive: home().join("Files/Obiteljski Arhiv"),
             scanner: String::new(),
+            scanner_cert: None,
             ocr: "hrv+deu+eng".into(),
         };
         for line in text.lines() {
@@ -75,6 +81,7 @@ impl Config {
                 }
                 // The example's address is no scanner.
                 "scanner" if !value.contains("192.0.2.") => c.scanner = value.trim_end_matches('/').into(),
+                "scanner-cert" if value.starts_with("sha256:") => c.scanner_cert = Some(value.into()),
                 "ocr" => c.ocr = value.into(),
                 _ => {}
             }
@@ -100,7 +107,7 @@ impl Config {
     }
 }
 
-fn check(conf: &Config) -> Result<()> {
+fn check(conf: &mut Config) -> Result<()> {
     let there = if conf.archive.is_dir() {
         ""
     } else {
@@ -115,11 +122,33 @@ fn check(conf: &Config) -> Result<()> {
     println!("ocr:     {}{ocr}", conf.ocr);
     if conf.scanner.is_empty() {
         bail!(
-            "no scanner set: `scanner http://IP/eSCL` in {}",
+            "no scanner set: `scanner https://IP/eSCL` in {}",
             config_path().display()
         );
     }
-    let s = escl::Scanner::new(&conf.scanner, Duration::from_secs(10));
+    if conf.scanner.starts_with("https://") && conf.scanner_cert.is_none() {
+        // The first time: the certificate it shows now is the one trusted from here on.
+        let client = http::Client {
+            pin: None,
+            timeout: Duration::from_secs(10),
+        };
+        let fp = client
+            .learn(&conf.scanner)
+            .with_context(|| format!("the scanner doesn't answer at {}", conf.scanner))?;
+        let path = config_path();
+        let mut text = std::fs::read_to_string(&path).unwrap_or_default();
+        if !text.ends_with('\n') && !text.is_empty() {
+            text.push('\n');
+        }
+        text += &format!("scanner-cert {fp}   # the scanner's certificate, pinned by `check`\n");
+        std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
+        println!(
+            "pinned:  the scanner's certificate {fp}\n         (in {}; another one is refused from now on)",
+            path.display()
+        );
+        conf.scanner_cert = Some(fp);
+    }
+    let s = escl::Scanner::new(&conf.scanner, conf.scanner_cert.clone(), Duration::from_secs(10));
     let caps = s.capabilities()?;
     println!("scanner: {} at {}, {}", caps.model, conf.scanner, s.status()?);
     println!("  sources:     {}", caps.sources.join(", "));
@@ -132,7 +161,7 @@ fn check(conf: &Config) -> Result<()> {
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let conf = Config::load()?;
+    let mut conf = Config::load()?;
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] | ["scan"] => {
             if !conf.archive.is_dir() {
@@ -148,7 +177,7 @@ fn main() -> Result<()> {
             });
             ui::run(conf, naming, args.first().is_some_and(|a| a == "scan"))
         }
-        ["check"] => check(&conf),
+        ["check"] => check(&mut conf),
         _ => {
             eprintln!("deck-documents [scan | check]");
             std::process::exit(2);

@@ -277,15 +277,21 @@ impl App {
         }
         if self.conf.scanner.is_empty() {
             self.status = format!(
-                "no scanner: its address goes in {} (scanner http://IP/eSCL)",
+                "no scanner: its address goes in {} (scanner https://IP/eSCL, then deck documents check)",
                 crate::config_path().display()
             );
             return;
         }
         s.scanning = Some(replace);
-        let (base, dpi, color, tx) = (self.conf.scanner.clone(), s.dpi, s.color, self.tx.clone());
+        let (base, pin, dpi, color, tx) = (
+            self.conf.scanner.clone(),
+            self.conf.scanner_cert.clone(),
+            s.dpi,
+            s.color,
+            self.tx.clone(),
+        );
         std::thread::spawn(move || {
-            let result = Scanner::new(&base, Duration::from_secs(90))
+            let result = Scanner::new(&base, pin, Duration::from_secs(90))
                 .scan(dpi, color, Duration::from_secs(120))
                 .map_err(|e| format!("{e:#}"));
             let _ = tx.send(Msg::Scanned { replace, result });

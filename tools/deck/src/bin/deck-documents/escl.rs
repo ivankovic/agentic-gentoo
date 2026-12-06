@@ -1,6 +1,8 @@
-//! The scanner, over eSCL: AirPrint's scanning, plain HTTP and XML, so no SANE and no driver.
-//! A job is POSTed to `ScanJobs`, the page fetched from the job's `NextDocument`.
+//! The scanner, over eSCL: AirPrint's scanning, HTTP(S) and XML, so no SANE and no driver.
+//! A job is POSTed to `ScanJobs`, the page fetched from the job's `NextDocument`. Over HTTPS
+//! (the Epson answers only there) its own certificate is pinned (http.rs).
 
+use crate::http::Client;
 use anyhow::{Context, Result, bail};
 use std::time::{Duration, Instant};
 
@@ -8,12 +10,9 @@ const SCAN: &str = "http://schemas.hp.com/imaging/escl/2011/05/03";
 const PWG: &str = "http://www.pwg.org/schemas/2010/12/sm";
 /// A4 in eSCL's units, 1/300 inch: what the glass takes.
 const A4: (u32, u32) = (2480, 3508);
-/// The most a page may be: a colour page at 600 dpi is tens of MB, more than ureq's default.
-const PAGE_LIMIT: u64 = 512 << 20;
-
 pub struct Scanner {
     pub base: String,
-    agent: ureq::Agent,
+    http: Client,
 }
 
 /// What the scanner says it can do.
@@ -26,23 +25,20 @@ pub struct Capabilities {
 }
 
 impl Scanner {
-    pub fn new(base: &str, timeout: Duration) -> Scanner {
-        let agent = ureq::Agent::config_builder()
-            .http_status_as_error(false)
-            .timeout_global(Some(timeout))
-            .user_agent("deck-documents")
-            .build()
-            .into();
+    /// `pin`: the fingerprint of the scanner's certificate, for https.
+    pub fn new(base: &str, pin: Option<String>, timeout: Duration) -> Scanner {
         Scanner {
             base: base.trim_end_matches('/').to_string(),
-            agent,
+            http: Client { pin, timeout },
         }
     }
 
     fn get(&self, url: &str) -> Result<(u16, Vec<u8>)> {
-        let mut r = self.agent.get(url).call().with_context(|| self.unreachable())?;
-        let body = r.body_mut().with_config().limit(PAGE_LIMIT).read_to_vec()?;
-        Ok((r.status().as_u16(), body))
+        let r = self
+            .http
+            .request("GET", url, None)
+            .with_context(|| self.unreachable())?;
+        Ok((r.status, r.body))
     }
 
     fn unreachable(&self) -> String {
@@ -127,19 +123,11 @@ impl Scanner {
         let settings = Scanner::settings(dpi, color);
         let location = loop {
             let r = self
-                .agent
-                .post(&jobs)
-                .header("Content-Type", "text/xml")
-                .send(settings.as_bytes())
+                .http
+                .request("POST", &jobs, Some(("text/xml", settings.as_bytes())))
                 .with_context(|| self.unreachable())?;
-            match r.status().as_u16() {
-                201 => {
-                    break r
-                        .headers()
-                        .get("location")
-                        .and_then(|v| v.to_str().ok())
-                        .map(String::from);
-                }
+            match r.status {
+                201 => break r.location,
                 503 | 409 if Instant::now() < deadline => std::thread::sleep(Duration::from_secs(2)),
                 s => bail!("the scanner refused the scan: HTTP {s}"),
             }
@@ -155,7 +143,7 @@ impl Scanner {
             match status {
                 200 if !body.is_empty() => {
                     // Some scanners want the job ended; others have ended it: either is fine.
-                    let _ = self.agent.delete(&job).call();
+                    let _ = self.http.request("DELETE", &job, None);
                     return Ok(body);
                 }
                 503 | 409 if Instant::now() < deadline => std::thread::sleep(Duration::from_secs(1)),
@@ -261,7 +249,7 @@ mod tests {
     #[test]
     fn scans_a_page_from_a_waking_scanner() {
         let (base, log) = fake(1);
-        let s = Scanner::new(&base, Duration::from_secs(10));
+        let s = Scanner::new(&base, None, Duration::from_secs(10));
         assert_eq!(s.status().unwrap(), "Idle");
         assert_eq!(
             s.scan(300, true, Duration::from_secs(10)).unwrap(),
@@ -281,7 +269,7 @@ mod tests {
 
     #[test]
     fn not_there() {
-        let s = Scanner::new("http://127.0.0.1:9/eSCL", Duration::from_secs(2));
+        let s = Scanner::new("http://127.0.0.1:9/eSCL", None, Duration::from_secs(2));
         assert!(s.scan(300, true, Duration::from_secs(0)).is_err());
     }
 
