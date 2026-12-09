@@ -147,6 +147,7 @@ PanelWindow {
         { name: "Clear clipboard history", keywords: "clipboard wipe cliphist", icon: 0xF0147, run: () => spawn(["cliphist", "wipe"]) },
         { name: "Maintenance details", keywords: "security advisories glsa firmware fwupd failed units updates crashes repos drift portage world news disk", icon: 0xF0026, run: () => Maintenance.show() },
         { name: Session.keepAwake ? "Stop keeping awake" : "Keep awake", keywords: "caffeine idle inhibit", icon: 0xF0176, run: () => Session.keepAwake = !Session.keepAwake },
+        { name: Touchscreen.enabled ? "Turn touchscreen off" : "Turn touchscreen on", keywords: "touch screen input disable", icon: 0xF0741, run: () => Touchscreen.setEnabled(!Touchscreen.enabled) },
         { name: "Power saver", keywords: "profile battery", icon: 0xF032A, run: () => PowerProfiles.profile = PowerProfile.PowerSaver },
         { name: "Balanced", keywords: "profile power", icon: 0xF05D1, run: () => PowerProfiles.profile = PowerProfile.Balanced },
         { name: "Performance", keywords: "profile power", icon: 0xF04C5, run: () => PowerProfiles.profile = PowerProfile.Performance },
@@ -566,11 +567,12 @@ PanelWindow {
                     }
 
                     Tile {
-                        icon: 0xF0176
-                        label: "Keep awake"
-                        detail: Session.keepAwake ? "Screen stays on" : "Locks after 5 min"
-                        active: Session.keepAwake
-                        onClicked: Session.keepAwake = !Session.keepAwake
+                        visible: Touchscreen.present
+                        icon: 0xF0741
+                        label: "Touchscreen"
+                        detail: Touchscreen.enabled ? "On" : "Off"
+                        active: Touchscreen.enabled
+                        onClicked: Touchscreen.setEnabled(!Touchscreen.enabled)
                     }
                 }
 

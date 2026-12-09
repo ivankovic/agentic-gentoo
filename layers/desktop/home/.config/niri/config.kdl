@@ -72,6 +72,10 @@ input {
     // focus-follows-mouse max-scroll-amount="0%"
 }
 
+// The omni panel's Touchscreen toggle writes this file (`input { touch { off } }` while off) and
+// reloads the config; optional, so niri starts without it.
+include optional=true "~/.local/state/deck/niri-touch.kdl"
+
 // You can configure outputs by their name, which you can find
 // by running `niri msg outputs` while inside a niri instance.
 // The built-in laptop monitor is usually called "eDP-1".
@@ -254,7 +258,7 @@ layout {
 
 // Lock after 5 min idle, monitors off after 10, lock before suspend, and on resume
 // set the brightness for the time of day (schedule in quickshell/Brightness.qml).
-// The omni panel's "Keep awake" toggle pauses the timeouts.
+// The omni panel's "Keep awake" action pauses the timeouts.
 spawn-at-startup "swayidle" "-w" "timeout" "300" "swaylock -f" "timeout" "600" "niri msg action power-off-monitors" "before-sleep" "swaylock -f" "after-resume" "qs ipc call brightness auto"
 
 // Night light: warmer colours from sunset to sunrise, for where the machine is: ~/.config/deck/
